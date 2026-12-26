@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
+import { Redis } from 'ioredis';
 import { memoryStorage } from '../src/adapters/memory.js';
+import { fromIoredis, redisStorage } from '../src/adapters/redis.js';
 import { localIssuer } from '../src/adapters/local-issuer.js';
 import { createGuard } from '../src/index.js';
 import { next, visitors } from './visitors.js';
@@ -10,6 +12,13 @@ import type { Challenge, GuardEvent, IssuedChallenge, StoragePort, Strategy } fr
 
 const secret = 'test-secret-test-secret-test-secret';
 const stores: [string, StoragePort][] = [['memory', memoryStorage()]];
+let redis: Redis | undefined;
+if (process.env.REDIS_URL) {
+  redis = new Redis(process.env.REDIS_URL);
+  stores.push(['redis', redisStorage({ run: fromIoredis({ client: redis }) })]);
+}
+after(() => redis?.disconnect());
+
 type Draft = Omit<Strategy, 'level' | 'challenge'> & { level?: Strategy['level']; challenge?: Partial<Challenge> };
 
 /** Sensitive if it has a challenge, unless it says otherwise. */
