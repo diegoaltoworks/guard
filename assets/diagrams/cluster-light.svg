@@ -1,0 +1,36 @@
+<svg viewBox="0 0 960 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t d">
+<title id="t">Guard as a service, in a cluster</title>
+<desc id="d">Three apps each call the guard service with their own token, and may make only the calls listed for them. The downstream server sends the change to the upstream server itself. Only the guard service reaches the storage, and the delivery service that sends codes.</desc>
+<defs><marker id="a" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#566573"/></marker><marker id="n" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="11" refY="6" orient="auto"><polygon points="0 0, 13 6, 0 12" fill="#1d4ed8"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="12" y="12" width="256" height="316" rx="10" fill="#eef1f4"/><text x="28" y="36" fill="#566573" font-size="10" letter-spacing="0.05em" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start">YOUR APPS</text>
+<rect x="340" y="12" width="280" height="316" rx="10" fill="#eef1f4"/><text x="356" y="36" fill="#566573" font-size="10" letter-spacing="0.05em" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start">THE GUARD SERVICE</text>
+<rect x="692" y="12" width="256" height="316" rx="10" fill="#eef1f4"/><text x="708" y="36" fill="#566573" font-size="10" letter-spacing="0.05em" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start">ONLY THE GUARD CALLS THESE</text>
+<rect x="28" y="56" width="224" height="64" rx="6" fill="#ffffff" stroke="#aab4bd" stroke-width="1.2"/>
+<text x="140" y="84" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Downstream server</text>
+<text x="140" y="103" fill="#566573" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">may request, respond</text>
+<path d="M 60 121 L 60 142" fill="none" stroke="#1d4ed8" stroke-width="2.4"  marker-end="url(#n)"/>
+<text x="72" y="136" fill="#566573" font-size="10" letter-spacing="0.05em" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start">THE CHANGE, WITH THE GRANT</text>
+<path d="M 254 88 L 304 88 L 304 176 L 354 176" fill="none" stroke="#1d4ed8" stroke-width="2.4"  marker-end="url(#n)"/>
+<rect x="28" y="144" width="224" height="64" rx="6" fill="#ffffff" stroke="#aab4bd" stroke-width="1.2"/>
+<text x="140" y="172" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Upstream server</text>
+<text x="140" y="191" fill="#566573" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">may redeem</text>
+<path d="M 254 176 L 354 176" fill="none" stroke="#1d4ed8" stroke-width="2.4"  marker-end="url(#n)"/>
+<rect x="28" y="232" width="224" height="64" rx="6" fill="#ffffff" stroke="#aab4bd" stroke-width="1.2"/>
+<text x="140" y="260" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Support tool</text>
+<text x="140" y="279" fill="#566573" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">may ban, block</text>
+<path d="M 254 264 L 304 264 L 304 176 L 354 176" fill="none" stroke="#1d4ed8" stroke-width="2.4"  marker-end="url(#n)"/>
+<rect x="356" y="130" width="248" height="92" rx="6" fill="#ecf7f5" stroke="#0f766e" stroke-width="1.2"/>
+<text x="480" y="172" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Guard</text>
+<text x="480" y="191" fill="#0b5a54" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">rules, secrets, issuer</text>
+<text x="480" y="252" fill="#566573" font-size="10" letter-spacing="0.05em" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">CHECKS EACH TOKEN, AND WHAT IT MAY DO</text>
+<rect x="708" y="88" width="224" height="64" rx="6" fill="#ffffff" stroke="#aab4bd" stroke-width="1.2"/>
+<text x="820" y="116" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Storage</text>
+<text x="820" y="135" fill="#566573" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">counts, challenges, grants</text>
+<rect x="708" y="200" width="224" height="64" rx="6" fill="#ffffff" stroke="#aab4bd" stroke-width="1.2"/>
+<text x="820" y="228" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Delivery service</text>
+<text x="820" y="247" fill="#566573" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">sends the code</text>
+<path d="M 606 176 L 656 176 L 656 120 L 706 120" fill="none" stroke="#1d4ed8" stroke-width="2.4"  marker-end="url(#n)"/>
+<path d="M 606 176 L 656 176 L 656 232 L 706 232" fill="none" stroke="#1d4ed8" stroke-width="2.4"  marker-end="url(#n)"/>
+<path d="M 12 350 h 28" stroke="#1d4ed8" stroke-width="2.4" marker-end="url(#n)"/><text x="50" y="354" fill="#566573" font-size="12.5" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">crosses the network</text>
+</svg>

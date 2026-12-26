@@ -1,0 +1,60 @@
+# Contributing
+
+```sh
+npm install
+npm run check
+```
+
+`npm run check` runs the linter, the tests, the examples, the type tests, the package check and the docs check. The examples have tests too, run by `npm run check:examples`. CI runs the same, with Redis. To test Redis yourself:
+
+```sh
+REDIS_URL=redis://127.0.0.1:6379 npm test
+```
+
+## Stress tests
+
+```sh
+npm run stress
+npm run stress:load
+```
+
+These need Redis 7 or later installed, or `REDIS_SERVER` set to the path of `redis-server`. They start servers of their own on free ports and never touch yours.
+
+- **`stress/correctness.test.ts`**: several replicas of an app share one Redis, then a Redis Cluster. Limits, tries, codes and grants must come out exact.
+- **`stress/failure.test.ts`**: Redis hangs, crashes, fills up and fails over. A sensitive action must refuse.
+- **`stress/load.ts`**: steady load. It fails on errors, broken promises, growing memory, or keys that never expire. It prints speeds, but never judges them, because they depend on the machine. Set `STRESS_SECONDS` and `STRESS_REPLICAS` to change it.
+
+The other databases need Docker:
+
+```sh
+docker compose -f stress/compose.yml up --detach --wait
+npm run stress:databases
+docker compose -f stress/compose.yml down
+```
+
+- **`stress/databases.test.ts`**: the storage contract, the same tests with several replicas, and a connection that is cut or hangs. Set `STRESS_ONLY` to one of `sqlite`, `postgres`, `mysql`, `mongodb` or `dynamodb`.
+
+CI runs all of them on every change, and a longer load every night.
+
+## Rules
+
+- **The core has no dependencies and no state.** Anything outside it is a port.
+- **A storage adapter passes `storageContract`.** Add it to `test/adapters.test.ts`, or to `stress/databases.ts` if it needs a server.
+- **Results stay vague, events stay specific.** Never add a cause to a result, or an identifier to an event.
+- **No `any`, and no type assertions in `src`** outside `src/core/typed.ts`. What comes from outside is `unknown` until it is checked.
+- **Everything public takes one object with named fields**, never arguments in order. The linter checks it.
+- **A new rule about types gets a line** in `test/types.test.ts` that must not compile.
+- **A fix comes with a test** that fails without it.
+- **A decision that shapes the package gets a record** in [docs/decisions](docs/decisions/README.md).
+
+## Docs
+
+A change to behaviour carries its docs. `npm run check:docs` checks the links, the anchors, the [glossary](docs/reference/glossary.md) words, plain punctuation and sentence length in each `README.md`.
+
+- **`docs/`** holds the pages everyone should read. **`docs/guides/`** has one job for each page, named for the job. **`docs/reference/`** is for looking things up.
+- **Say the important thing first**, in plain English. Put detail in the reference, and link to it.
+- **Use plain Markdown images.** GitHub's apps can't load the ones inside `<picture>`.
+
+The docs site is built from these same pages by `npm run site`, into `_site`. A push to `main` publishes it to GitHub Pages. Add a new page to the list in `tools/site.mjs`.
+
+Diagrams are drawn by `tools/diagrams.mjs`, and the numbered flows come from `tools/flows.mjs`. Code samples in the docs use the same step numbers, so change both together. Edit the file, then run `npm run diagrams`. `npm run diagrams:export` then refreshes the copies in `assets/diagrams/svg` and `png`, for slides. It needs Chrome.

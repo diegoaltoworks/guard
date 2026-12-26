@@ -29,6 +29,7 @@ jobs:
           REDIS_URL: redis://127.0.0.1:6379
       - run: npm run check:examples
       - run: npm run check:types
+      - run: npm run check:docs
   stress:
     runs-on: ubuntu-latest
     timeout-minutes: 15

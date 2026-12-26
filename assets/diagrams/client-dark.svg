@@ -1,0 +1,33 @@
+<svg viewBox="0 0 960 404" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t d">
+<title id="t">What the client shows</title>
+<desc id="d">The client sends the action and shows one of four things: success, a code box, a countdown, or a full stop.</desc>
+<defs><marker id="a" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#8b98a5"/></marker><marker id="n" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="11" refY="6" orient="auto"><polygon points="0 0, 13 6, 0 12" fill="#7aa7ff"/></marker></defs>
+<rect width="100%" height="100%" fill="#0d1117"/>
+<rect x="32" y="170" width="160" height="64" rx="6" fill="#161b22" stroke="#3d4752" stroke-width="1.2"/>
+<text x="112" y="198" fill="#e6edf3" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Ready</text>
+<text x="112" y="217" fill="#9aa7b3" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">one button</text>
+<rect x="252" y="170" width="160" height="64" rx="6" fill="#161b22" stroke="#3d4752" stroke-width="1.2"/>
+<text x="332" y="198" fill="#e6edf3" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Sending</text>
+<text x="332" y="217" fill="#9aa7b3" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">button locked</text>
+<path d="M 194 202 L 250 202" fill="none" stroke="#8b98a5" stroke-width="1.3"  marker-end="url(#a)"/>
+<path d="M 414 202 L 444 202 L 444 64 L 474 64" fill="none" stroke="#8b98a5" stroke-width="1.3"  marker-end="url(#a)"/>
+<rect x="476" y="32" width="176" height="64" rx="6" fill="#0c2b29" stroke="#2dd4bf" stroke-width="1.2"/>
+<text x="564" y="60" fill="#e6edf3" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Done</text>
+<text x="564" y="79" fill="#7fe3d6" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">200</text>
+<text x="672" y="68" fill="#9aa7b3" font-size="10" letter-spacing="0.05em" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start">SAY THAT IT WORKED</text>
+<path d="M 414 202 L 444 202 L 444 156 L 474 156" fill="none" stroke="#8b98a5" stroke-width="1.3"  marker-end="url(#a)"/>
+<rect x="476" y="124" width="176" height="64" rx="6" fill="#161b22" stroke="#3d4752" stroke-width="1.2"/>
+<text x="564" y="152" fill="#e6edf3" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Enter the code</text>
+<text x="564" y="171" fill="#9aa7b3" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">202</text>
+<text x="672" y="160" fill="#9aa7b3" font-size="10" letter-spacing="0.05em" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start">SEND IT WITH THE ID AND THE SAME DETAILS</text>
+<path d="M 414 202 L 444 202 L 444 248 L 474 248" fill="none" stroke="#8b98a5" stroke-width="1.3"  marker-end="url(#a)"/>
+<rect x="476" y="216" width="176" height="64" rx="6" fill="#331a10" stroke="#f0875f" stroke-width="1.2"/>
+<text x="564" y="244" fill="#e6edf3" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Wait</text>
+<text x="564" y="263" fill="#f7b79d" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">429</text>
+<text x="672" y="252" fill="#9aa7b3" font-size="10" letter-spacing="0.05em" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start">COUNT DOWN, THEN UNLOCK THE BUTTON</text>
+<path d="M 414 202 L 444 202 L 444 340 L 474 340" fill="none" stroke="#8b98a5" stroke-width="1.3"  marker-end="url(#a)"/>
+<rect x="476" y="308" width="176" height="64" rx="6" fill="#331a10" stroke="#f0875f" stroke-width="1.2"/>
+<text x="564" y="336" fill="#e6edf3" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Stopped</text>
+<text x="564" y="355" fill="#f7b79d" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">403</text>
+<text x="672" y="344" fill="#9aa7b3" font-size="10" letter-spacing="0.05em" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start">OFFER A NEW CODE, OR END HERE</text>
+</svg>

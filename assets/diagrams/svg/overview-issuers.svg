@@ -1,0 +1,42 @@
+<svg viewBox="0 0 960 452" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t d">
+<title id="t">Local and remote issuers</title>
+<desc id="d">Three ways to set up codes. Local issuer, local delivery: the app with the guard makes, sends and checks the code. Local issuer, remote delivery: the app makes and checks the code, and another service sends it. Remote issuer: another service makes, sends and checks the code, and the app asks it.</desc>
+<defs><marker id="a" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#566573"/></marker><marker id="n" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="11" refY="6" orient="auto"><polygon points="0 0, 13 6, 0 12" fill="#1d4ed8"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="12" y="12" width="376" height="400" rx="10" fill="#eef1f4"/><text x="28" y="36" fill="#566573" font-size="10" letter-spacing="0.05em" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start">LOCAL: THE APP THAT RUNS THE GUARD</text>
+<rect x="404" y="12" width="376" height="400" rx="10" fill="#eef1f4"/><text x="420" y="36" fill="#566573" font-size="10" letter-spacing="0.05em" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start">REMOTE: ANOTHER SERVICE</text>
+<text x="32" y="70" fill="#1e1e1e" font-size="14" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">1. Local issuer, local delivery</text>
+<rect x="32" y="82" width="336" height="64" rx="6" fill="#ecf7f5" stroke="#0f766e" stroke-width="1.2"/>
+<text x="200" y="110" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">localIssuer</text>
+<text x="200" y="129" fill="#0b5a54" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">makes, sends and checks the code</text>
+<path d="M 370 114 L 806 114" fill="none" stroke="#1d4ed8" stroke-width="2.4"  marker-end="url(#n)"/>
+<text x="876" y="72" fill="#566573" font-size="10" letter-spacing="0.05em" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">ANY KIND OF MESSAGE</text>
+<text x="32" y="192" fill="#1e1e1e" font-size="14" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">2. Local issuer, remote delivery</text>
+<rect x="32" y="204" width="336" height="64" rx="6" fill="#ecf7f5" stroke="#0f766e" stroke-width="1.2"/>
+<text x="200" y="232" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">localIssuer</text>
+<text x="200" y="251" fill="#0b5a54" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">makes and checks the code</text>
+<rect x="424" y="204" width="336" height="64" rx="6" fill="#ffffff" stroke="#aab4bd" stroke-width="1.2"/>
+<text x="592" y="232" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Delivery service</text>
+<text x="592" y="251" fill="#566573" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">sends the code</text>
+<path d="M 370 236 L 422 236" fill="none" stroke="#1d4ed8" stroke-width="2.4"  marker-end="url(#n)"/>
+<path d="M 762 236 L 806 236" fill="none" stroke="#1d4ed8" stroke-width="2.4"  marker-end="url(#n)"/>
+<text x="32" y="314" fill="#1e1e1e" font-size="14" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">3. Remote issuer</text>
+<rect x="32" y="326" width="336" height="64" rx="6" fill="#ecf7f5" stroke="#0f766e" stroke-width="1.2"/>
+<text x="200" y="354" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">remoteIssuer</text>
+<text x="200" y="373" fill="#0b5a54" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">asks the service</text>
+<rect x="424" y="326" width="336" height="64" rx="6" fill="#ffffff" stroke="#aab4bd" stroke-width="1.2"/>
+<text x="592" y="354" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Issuer service</text>
+<text x="592" y="373" fill="#566573" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">makes, sends and checks the code</text>
+<path d="M 370 358 L 422 358" fill="none" stroke="#1d4ed8" stroke-width="2.4"  marker-end="url(#n)"/>
+<path d="M 762 358 L 806 358" fill="none" stroke="#1d4ed8" stroke-width="2.4"  marker-end="url(#n)"/>
+<rect x="808" y="82" width="136" height="64" rx="6" fill="#ffffff" stroke="#aab4bd" stroke-width="1.2"/>
+<text x="876" y="110" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">User</text>
+<text x="876" y="129" fill="#566573" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">gets the code</text>
+<rect x="808" y="204" width="136" height="64" rx="6" fill="#ffffff" stroke="#aab4bd" stroke-width="1.2"/>
+<text x="876" y="232" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">User</text>
+<text x="876" y="251" fill="#566573" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">gets the code</text>
+<rect x="808" y="326" width="136" height="64" rx="6" fill="#ffffff" stroke="#aab4bd" stroke-width="1.2"/>
+<text x="876" y="354" fill="#1e1e1e" font-size="15" font-weight="600" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">User</text>
+<text x="876" y="373" fill="#566573" font-size="11" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">gets the code</text>
+<path d="M 12 432 h 28" stroke="#1d4ed8" stroke-width="2.4" marker-end="url(#n)"/><text x="50" y="436" fill="#566573" font-size="12.5" font-family="Geist, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">crosses the network. So do the guard's calls to its storage, which are not drawn.</text>
+</svg>
