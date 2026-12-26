@@ -3,7 +3,7 @@ export interface Remote {
   url: string;
   /** Called for each request, so tokens can be refreshed. */
   headers?: () => Record<string, string> | Promise<Record<string, string>>;
-  /** Default 5000. */
+  /** For the headers and the reply together. Default 5000. */
   timeoutMs?: number;
   /** Only where the network itself encrypts and authenticates, such as a service mesh. */
   allowHttp?: boolean;
@@ -11,6 +11,7 @@ export interface Remote {
 
 /** The service answered, but not with a 2xx. */
 export class HttpError extends Error {
+  override readonly name = 'HttpError';
   readonly status: number;
   constructor({ status, name, path }: { readonly status: number; readonly name: string; readonly path: string }) {
     super(`${name} answered ${String(status)} to ${path}`);
@@ -27,12 +28,17 @@ export function poster({ url, headers, timeoutMs = 5_000, allowHttp = false, nam
   }
   const root = base.href.replace(/\/+$/, '');
   return async ({ path, body }: { readonly path: string; readonly body: unknown }): Promise<unknown> => {
+    const signal = AbortSignal.timeout(timeoutMs);
+    const late = new Promise<never>((_, reject) => {
+      signal.addEventListener('abort', () => { reject(new Error(`${name} took too long`)); }, { once: true });
+    });
+    const own = await Promise.race([headers?.(), late]);
     const response = await fetch(`${root}/${path}`, {
       method: 'POST',
-      headers: { ...(await headers?.()), 'content-type': 'application/json' },
+      headers: { ...own, 'content-type': 'application/json' },
       body: JSON.stringify(body),
       redirect: 'error',
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
     });
     if (!response.ok) {
       await response.body?.cancel();

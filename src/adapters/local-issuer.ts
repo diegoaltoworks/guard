@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { isSecret } from '../core/typed.js';
 import type { Signals } from '../core/types.js';
 import type { ChallengePort, IssuedChallenge } from '../ports/challenge.js';
 
@@ -16,7 +17,7 @@ export interface LocalIssuerOptions {
 
 /** A numeric code, made and checked in this process. It is derived from the challenge id, so it is never stored. */
 export function localIssuer({ secret, send, digits = 6 }: LocalIssuerOptions): ChallengePort {
-  if (secret.length < 32) throw new Error('secret must be at least 32 characters');
+  if (!isSecret(secret)) throw new Error('secret must be at least 32 characters');
   if (!Number.isInteger(digits) || digits < 6 || digits > 10) throw new Error('digits must be from 6 to 10');
   const codeFor = (id: string) => {
     const bytes = createHmac('sha256', secret).update(`local-issuer:${id}`).digest();

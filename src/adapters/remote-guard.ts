@@ -1,9 +1,12 @@
 import { canonical } from '../core/canonical.js';
 import type { Guard } from '../core/guard.js';
+import { quietly } from '../core/observe.js';
 import { HttpError, poster } from '../core/post.js';
 import type { Remote } from '../core/post.js';
 import { isRecord } from '../core/typed.js';
 import type { ActionName, Asker, Result, Stop } from '../core/types.js';
+
+export { HttpError };
 
 export interface RemoteGuardOptions<A extends ActionName = ActionName> extends Remote {
   /**
@@ -25,7 +28,8 @@ const denied: Stop = { allowed: false };
  * no storage, rules or secrets of its own.
  *
  * If the service can't be reached, the answer is no. A call is never repeated, because the
- * first may have been received. Throws if the service says that the call itself is wrong.
+ * first may have been received. Throws an `HttpError`, with its
+ * `status`, if the service says that the call itself is wrong.
  */
 export function remoteGuard<A extends ActionName = ActionName>(
   { allowWhenDown = [], onError, ...remote }: RemoteGuardOptions<A>,
@@ -42,7 +46,7 @@ export function remoteGuard<A extends ActionName = ActionName>(
       return read(await post({ path: `v1/${call}`, body: args }));
     } catch (error) {
       if (error instanceof HttpError && error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)) throw error;
-      onError?.({ call, action: args.intent.action, error });
+      quietly(() => onError?.({ call, action: args.intent.action, error }));
       return down;
     }
   }

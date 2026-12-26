@@ -86,7 +86,7 @@ interface CallEvent extends AnyEvent {
   readonly call: GuardedCall;
   /** What tripped it. A name, never a value. */
   readonly signal?: Per | undefined;
-  /** Copied from the intent, to join events to your own logs. Not for metrics. */
+  /** Passed beside the intent, to join events to your own logs. Not for metrics. */
   readonly correlationId?: string | undefined;
 }
 

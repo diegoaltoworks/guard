@@ -9,6 +9,9 @@ export const isPromise = (v: unknown): v is Promise<unknown> => isRecord(v) && t
 
 export const isFunction = (v: unknown): v is (...args: readonly unknown[]) => unknown => typeof v === 'function';
 
+/** Takes anything, because a variable that isn't set gives undefined. */
+export const isSecret = (v: unknown): boolean => typeof v === 'string' && v.length >= 32;
+
 /** A test for membership of a fixed list. */
 export const oneOf = <const T extends string>(...allowed: readonly T[]) =>
   (v: unknown): v is T => allowed.some((a) => a === v);

@@ -1,4 +1,5 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { isSecret } from '../core/typed.js';
 import type { Signals } from '../core/types.js';
 import type { ChallengePort, IssuedChallenge } from '../ports/challenge.js';
 
@@ -25,7 +26,7 @@ export interface StoredCodeOptions {
 
 /** Codes kept in your own database. Clear out expired rows on a schedule. */
 export function storedCode({ store, secret, send, generate = sixDigits }: StoredCodeOptions): ChallengePort {
-  if (secret.length < 32) throw new Error('secret must be at least 32 characters');
+  if (!isSecret(secret)) throw new Error('secret must be at least 32 characters');
   const hash = (id: string, code: string) =>
     createHmac('sha256', secret).update(JSON.stringify(['stored-code', id, code])).digest('hex');
   return {

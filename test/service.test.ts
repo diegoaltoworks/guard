@@ -7,7 +7,7 @@ import { appsByToken, guardService } from '../src/adapters/guard-service.js';
 import type { AppWithTokens, ServiceProblem } from '../src/adapters/guard-service.js';
 import { localIssuer } from '../src/adapters/local-issuer.js';
 import { memoryStorage } from '../src/adapters/memory.js';
-import { remoteGuard } from '../src/adapters/remote-guard.js';
+import { HttpError, remoteGuard } from '../src/adapters/remote-guard.js';
 import type { RemoteGuard, RemoteGuardOptions } from '../src/adapters/remote-guard.js';
 import { createGuard } from '../src/index.js';
 import type { StoragePort } from '../src/index.js';
@@ -137,6 +137,7 @@ describe('who may call the service', () => {
     for (const action of ['constructor', '__proto__', 'missing']) {
       await assert.rejects(t.as('downstream').request({ intent: { ...change, action }, signals }), status);
     }
+    await assert.rejects(t.as('upstream').request({ intent: look, signals }), HttpError);
     assert.equal(t.sent.length, 0);
     assert.deepEqual(t.problems[0], { status: 403, call: 'redeem', app: 'downstream', error: undefined });
   });
@@ -154,6 +155,7 @@ describe('who may call the service', () => {
     const app = { name: 'x', can: {} };
     assert.throws(() => appsByToken({ apps: [{ ...app, tokens: [] }] }), /no token/);
     assert.throws(() => appsByToken({ apps: [{ ...app, tokens: ['short'] }] }), /32 characters/);
+    assert.throws(() => appsByToken({ apps: [{ ...app, tokens: [process.env.NOT_SET!] }] }), /32 characters/);
     assert.throws(() => appsByToken({ apps: [{ ...app, tokens: [tokens.downstream] }, { ...app, tokens: [tokens.downstream] }] }), /already in use/);
   });
 
@@ -162,6 +164,8 @@ describe('who may call the service', () => {
     const good = JSON.stringify({ intent: change, signals });
     for (const [path, body, status] of [
       ['/v1/request', '{', 400], ['/v1/request', '[]', 400], ['/v1/request', '{}', 400], ['/v1/request', '{"intent":{"action":"change"}}', 400],
+      ['/v1/request', '{"intent":{"resource":"order","subject":{"id":7},"action":"look"},"signals":{"ip":"1"}}', 400],
+      ['/v1/ban', '{"signal":"ip","value":"1","duration":"soon"}', 400], ['/v1/block', '{"signal":"ip","value":"1"}', 400],
       ['/v1/ban', '{"signal":"ip"}', 400], ['/v1/ban', '{"signal":"ip","value":"1","duration":null}', 400],
       ['/v1/run', good, 404], ['/v2/request', good, 404], ['/v1/constructor', good, 404], ['/v1/request', `"${'x'.repeat(70_000)}"`, 413],
     ] as const) {
@@ -187,6 +191,20 @@ describe('when the guard service is down', () => {
     await guard.reportFailure({ intent: look, signals });
     assert.deepEqual(errors, ['request', 'respond', 'redeem', 'reportFailure']);
     await assert.rejects(guard.ban({ signal: 'ip', value: '1' }));
+  });
+
+  it('gives the same answer when onError fails', async () => {
+    const thrown = remoteGuard({ url: 'http://127.0.0.1:1', onError: () => { throw new Error('the logger is down'); } });
+    const rejected = remoteGuard({ url: 'http://127.0.0.1:1', onError: async () => { throw new Error('the logger is down'); } });
+    assert.deepEqual([await everything(thrown), await everything(rejected)], [[no, no, no], [no, no, no]]);
+  });
+
+  it('stops waiting for the headers too', { timeout: 5_000 }, async (t) => {
+    const guard = remoteGuard({ url: 'http://127.0.0.1:1', timeoutMs: 50, headers: () => new Promise(() => undefined) });
+    // Its own timer does not keep the process alive.
+    const alive = setInterval(() => undefined, 1_000);
+    t.after(() => clearInterval(alive));
+    assert.deepEqual(await everything(guard), [no, no, no]);
   });
 
   it('allows a request only for the actions you list, and never a redeem', async () => {

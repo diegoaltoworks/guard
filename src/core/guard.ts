@@ -5,9 +5,9 @@ import {
   allowance, challengeOf, challengeSettings, checkStrategy, isBuiltIn, isExternal, limiterOf, parseStep, windowName,
 } from './strategy.js';
 import type { Ports } from './strategy.js';
-import { entriesOf, isRecord } from './typed.js';
+import { entriesOf, isRecord, isSecret } from './typed.js';
 import { toMs } from './duration.js';
-import { toLogs, toMetrics } from './observe.js';
+import { quietly, toLogs, toMetrics } from './observe.js';
 import type { BansPort } from '../ports/bans.js';
 import type { ChallengePort, IssuedChallenge } from '../ports/challenge.js';
 import type { AdminCall, GuardedCall, Detail, EventsPort, GuardEvent, Outcome, Step } from '../ports/events.js';
@@ -144,7 +144,7 @@ export function createGuard<A extends ActionName>(options: LiveGuardOptions<A>):
 export function createGuard<A extends ActionName>(options: GuardOptions<A>): Guard<A>;
 export function createGuard(options: GuardOptions | LiveGuardOptions): Guard {
   const { storage, secret, isBanned, background, strategies, prefix = 'guard' } = options;
-  if (secret.length < 32) throw new Error('secret must be at least 32 characters');
+  if (!isSecret(secret)) throw new Error('secret must be at least 32 characters');
   const ports: Ports = { challenges: options.challenges ?? {}, limiters: options.limiters ?? {} };
   const live = isPort(strategies) ? strategies : undefined;
   const fixed = new Map(Object.entries(isPort(strategies) ? strategies.defaults ?? {} : strategies));
@@ -231,12 +231,7 @@ export function createGuard(options: GuardOptions | LiveGuardOptions): Guard {
     options.onEvent ?? [],
   ].flat();
   function emit(event: GuardEvent) {
-    for (const sink of sinks) {
-      // Observability must never change a decision.
-      try {
-        Promise.resolve(sink({ event: { ...event } })).catch(() => {});
-      } catch { /* ignored */ }
-    }
+    for (const sink of sinks) quietly(() => sink({ event: { ...event } }));
   }
 
   function checkIntent(c: Intent) {
@@ -247,6 +242,8 @@ export function createGuard(options: GuardOptions | LiveGuardOptions): Guard {
     if (!c.subject || !c.action || typeof c.action !== 'string') {
       throw new Error('intent needs a subject and an action');
     }
+    // As text, every object would be the same subject.
+    if (typeof c.subject !== 'string') throw new Error('intent.subject must be text, such as "user-42"');
     if (!said(c.resource) || !/^[\w-]+$/.test(c.resource)) {
       throw new Error('intent.resource must name a kind of thing, such as "account"');
     }
@@ -687,13 +684,13 @@ export function createGuard(options: GuardOptions | LiveGuardOptions): Guard {
       });
     },
 
-    ban: ({ signal, value, duration }) => {
+    ban: async ({ signal, value, duration }) => {
       const ttl = duration === undefined ? undefined : toMs(duration);
       return admin('ban', signal, () => storage.put({ key: signalKey(signal, value, 'ban'), ttlMs: ttl }));
     },
     unban: ({ signal, value }) =>
       admin('unban', signal, () => storage.remove({ keys: [signalKey(signal, value, 'ban')] })),
-    block: ({ signal, value, duration }) => {
+    block: async ({ signal, value, duration }) => {
       const ttl = toMs(duration);
       return admin('block', signal, () => storage.put({ key: signalKey(signal, value, 'block'), ttlMs: ttl }));
     },

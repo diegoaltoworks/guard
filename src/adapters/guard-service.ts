@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
+import { toMs } from '../core/duration.js';
 import type { Guard } from '../core/guard.js';
-import { isRecord, oneOf, uncheckedGuard } from '../core/typed.js';
+import { quietly } from '../core/observe.js';
+import { isRecord, isSecret, oneOf, uncheckedGuard } from '../core/typed.js';
 import type { ActionName } from '../core/types.js';
 
 const guarded = oneOf('request', 'respond', 'redeem', 'reportFailure');
@@ -77,6 +79,11 @@ export function guardService<A extends ActionName>(
       const { signal, value, duration } = body;
       const timed = typeof duration === 'string' || typeof duration === 'number';
       if (!isText(signal) || !isText(value) || !(timed || duration === undefined)) return { status: 400 };
+      try {
+        if (timed || call === 'block') toMs(duration);
+      } catch (error) {
+        return { status: 400, error };
+      }
       await calls[call]({ signal, value, duration });
       return { status: 200, body: {} };
     }
@@ -96,7 +103,7 @@ export function guardService<A extends ActionName>(
     const reply = await answer(request, seen).catch((error: unknown): Reply => ({ status: 500, error }));
     response.writeHead(reply.status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     response.end(JSON.stringify(reply.body ?? {}));
-    if (reply.status !== 200) onProblem?.({ status: reply.status, ...seen, error: reply.error });
+    if (reply.status !== 200) quietly(() => onProblem?.({ status: reply.status, ...seen, error: reply.error }));
   }
   return (request, response) => void handle(request, response).catch(() => response.destroy());
 }
@@ -147,7 +154,7 @@ export function appsByToken<A extends ActionName = ActionName>(
   for (const { tokens, ...app } of apps) {
     if (tokens.length === 0) throw new Error(`${app.name} has no token`);
     for (const token of tokens) {
-      if (token.length < 32) throw new Error(`A token for ${app.name} is shorter than 32 characters`);
+      if (!isSecret(token)) throw new Error(`A token for ${app.name} is shorter than 32 characters`);
       if (known.has(digest(token))) throw new Error(`${app.name} has a token that is already in use`);
       known.set(digest(token), app);
     }

@@ -809,3 +809,28 @@ describe('failure handling', () => {
     assert.throws(make({ limits, escalation: { ip: { steps: ['block soon'] } } }));
   });
 });
+
+describe('mistakes in a call', () => {
+  const strategies = { look: { level: 'open', limits: [{ per: 'ip', max: 5, window: '1m' }] } } as const;
+  const make = () => createGuard({ storage: memoryStorage(), secret, strategies });
+
+  it('refuses a subject that is not text, because all objects would read the same', async () => {
+    for (const subject of [{ id: 1 }, ['a'], 42, null]) {
+      const intent = { resource: 'order', subject, action: 'look' } as never;
+      await assert.rejects(make().request({ intent, signals: { ip: '1' } }), /subject/);
+    }
+  });
+  it('rejects a bad duration, and never throws before there is a promise', async () => {
+    const guard = make();
+    for (const call of [
+      () => guard.ban({ signal: 'ip', value: '1', duration: 'soon' as never }),
+      () => guard.block({ signal: 'ip', value: '1', duration: undefined as never }),
+    ]) await call().then(() => assert.fail('it was accepted'), (error: unknown) => assert.match(String(error), /Invalid duration/));
+  });
+  it('says what is wrong with a secret that is not set', () => {
+    const missing = process.env.NOT_SET!;
+    const send = async () => true;
+    assert.throws(() => createGuard({ storage: memoryStorage(), secret: missing, strategies }), /32 characters/);
+    assert.throws(() => localIssuer({ secret: missing, send }), /32 characters/);
+  });
+});
