@@ -12,7 +12,7 @@ import type { AdminCall, GuardedCall, Detail, EventsPort, GuardEvent, Outcome, S
 import type { LimiterPort } from '../ports/limiter.js';
 import type { JudgeInput, Judgement, LadderStep, StoragePort } from '../ports/storage.js';
 import type {
-  ActionName, Asker, ChallengeName, Intent, Duration, ExternalLimit, Challenged, From, LimiterName, Mode, Per, RequestArgs, RespondArgs, Result, Status, Stop,
+  ActionName, Asker, ChallengeName, Intent, Duration, ExternalLimit, Challenged, From, LimiterName, Mode, Per, RedeemArgs, RequestArgs, RespondArgs, Result, RunArgs, RunResult, Status, Stop,
   Strategy, Wait, Allowed,
 } from './types.js';
 
@@ -39,6 +39,18 @@ export interface GuardOptions<A extends ActionName = ActionName> {
 export interface Guard<A extends ActionName = ActionName> {
   request(args: RequestArgs<A>): Promise<Result>;
   respond(args: RespondArgs<A>): Promise<Result>;
+  /**
+   * Use up the grant that `respond` gave, just before acting. When a grant is needed, exactly one call gets
+   * `allowed`; after that the caller must be challenged again. When none is needed, it says so. Issues nothing and counts nothing.
+   */
+  redeem(args: RedeemArgs<A>): Promise<Result>;
+  /**
+   * A shortcut: the three calls above in one, for when the action happens right here: request, or respond if
+   * there is an answer, then redeem, then `act`. Gives back what `act`
+   * returned, as `result`. The caller still has to keep the challenge and send it back.
+   * If `act` throws, so does this, and the grant is already used.
+   */
+  run<T>(args: RunArgs<A, T>): Promise<RunResult<T>>;
   /**
    * Tell the guard about a failure only you can see: it allowed the request, then your own
    * check failed, e.g. a wrong password. Failed `respond` calls are counted for you.
@@ -322,17 +334,19 @@ export function createGuard(options: GuardOptions): Guard {
     return findings;
   }
 
-  async function startChallenge(c: Asked, sent: unknown, strategy: Strategy, gate: Gate): Promise<Finding> {
+  async function startChallenge(c: Asked, sent: { readonly challenge: unknown; readonly grant: unknown }, strategy: Strategy, gate: Gate): Promise<Finding> {
     const settings = challengeSettings(strategy);
     const intent = intentHash(c);
-    const old = keySent(sent, challengeKey);
-    const sentId = idOf(sent);
+    const old = keySent(sent.challenge, challengeKey);
+    const sentId = idOf(sent.challenge);
     if (old && said(sentId)) {
       const issuedFor = await storage.challengeIntent({ key: old });
       if (issuedFor === intent) return { outcome: 'challenged', detail: 'challenge_pending', result: challenged(sentId) };
       // The caller has moved on to something else, so nothing from before may still count.
       await storage.remove({ keys: [old] });
     }
+    const held = keySent(sent.grant, grantKey);
+    if (held) await storage.remove({ keys: [held] });
 
     const id = randomUUID();
     const key = challengeKey(id);
@@ -485,28 +499,41 @@ export function createGuard(options: GuardOptions): Guard {
   }
 
   const guard: Guard = {
-    async request({ challenge, ...rest }) {
+    async request({ challenge, grant: held, ...rest }) {
       const c = asked(rest);
       return handle('request', c, (s) => (s.onStorageError === 'allowed' ? allowed : denied), async (strategy, gate) => {
-        const findings = await judgeAll(c, strategy, gate);
+        const settings = strategy.challenge && challengeSettings(strategy);
+        const [findings, grant] = await settle([
+          judgeAll(c, strategy, gate),
+          settings && gate('grant', undefined, async () => {
+            const key = keySent(held, grantKey);
+            const age = key ? await storage.grantAge({ key, intentHash: intentHash(c) }) : null;
+            // Each strategy applies its own validFor, so a lax one can't unlock a strict one.
+            return age !== null && age < settings.validForMs
+              ? { outcome: 'passed', detail: 'grant_active' }
+              : { outcome: 'skipped', detail: 'no_grant' };
+          }),
+        ] as const);
+
         const stop = worst(findings);
         if (stop) return stop;
 
         const escalated = findings.find((f) => f.outcome === 'challenged');
         const guarded = findings.find((f) => f.detail === 'protected');
-        if (strategy.challenge && (escalated || strategy.level === 'sensitive' || guarded)) {
+        const hasGrant = grant?.outcome === 'passed';
+        if (settings && (escalated || ((strategy.level === 'sensitive' || guarded) && !hasGrant))) {
           const cause = (escalated ?? guarded)?.signal;
           if (strategy.mode === 'observe') {
             // Nobody is really challenged, so assume they would have passed.
             if (escalated) await relax(c, strategy, findings);
             return { ...(cause ? { signal: cause } : {}), outcome: 'challenged', detail: 'mode_observe', result: allowed };
           }
-          const started = await gate('challenge', undefined, () => startChallenge(c, challenge, strategy, gate));
+          const started = await gate('challenge', undefined, () => startChallenge(c, { challenge, grant: held }, strategy, gate));
           return { ...(cause ? { signal: cause } : {}), ...started, result: started.result ?? denied };
         }
         // Validation prevents this. If it ever happens, refuse.
         if (escalated) return { ...escalated, result: denied };
-        return { outcome: 'allowed', result: allowed };
+        return { outcome: 'allowed', result: hasGrant ? { allowed: true, grant: held } : allowed };
       });
     },
 
@@ -538,6 +565,42 @@ export function createGuard(options: GuardOptions): Guard {
         }
         return { ...answer, result: answer.result ?? denied };
       });
+    },
+
+    async redeem({ grant: held, ...rest }) {
+      const c = asked(rest);
+      return handle('redeem', c, () => denied, async (strategy, gate) => {
+        if (strategy.mode === 'observe') return { outcome: 'allowed', detail: 'mode_observe', result: allowed };
+        const open = strategy.level === 'open';
+        // Check first, so a blocked caller doesn't lose the grant.
+        const findings = await settle(signalsOf(c).map(([signal, value]) =>
+          gate('signal', signal, () => judgeSignal(open ? 'peek' : 'check', c, strategy, signal, value))));
+        const stop = worst(findings);
+        if (stop) return stop;
+        const { validForMs } = challengeSettings(strategy);
+        const key = keySent(held, grantKey);
+        if (open && !findings.some((f) => f.outcome === 'challenged' || f.detail === 'protected')) {
+          // Nothing asks for a grant, but don't leave one behind.
+          if (key) await storage.redeemGrant({ key, intentHash: intentHash(c), maxAgeMs: validForMs });
+          return { outcome: 'allowed', detail: 'grant_not_needed', result: allowed };
+        }
+        const grant = await gate('grant', undefined, async () =>
+          key && await storage.redeemGrant({ key, intentHash: intentHash(c), maxAgeMs: validForMs })
+            ? { outcome: 'allowed', detail: 'grant_redeemed', result: allowed }
+            : { outcome: 'failed', detail: 'no_grant', result: denied });
+        return { ...grant, result: grant.result ?? denied };
+      });
+    },
+
+    async run({ act, challenge, ...args }) {
+      const answer = challenge?.answer;
+      const first = challenge && answer !== undefined
+        ? await guard.respond({ ...args, challenge: { id: challenge.id, answer } })
+        : await guard.request({ ...args, challenge });
+      if (!first.allowed) return first;
+      const redeemed = await guard.redeem({ ...args, grant: first.grant });
+      if (!redeemed.allowed) return redeemed;
+      return { allowed: true, result: await act() };
     },
 
     async reportFailure(args) {

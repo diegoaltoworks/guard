@@ -35,6 +35,10 @@ export function visitors<S extends string>(guard: Guard<S>) {
       const { args, challenge, keep } = open(visit as unknown as Visit<S>);
       return keep(await guard.respond({ ...args, challenge: { id: challenge?.id ?? 'none', answer } }));
     },
+    async redeem(visit: Visit<S>) {
+      const { args, grant, keep } = open(visit);
+      return keep(await guard.redeem({ ...args, grant }));
+    },
     reportFailure: (visit: Visit<S>) => guard.reportFailure(open(visit).args),
   };
 }

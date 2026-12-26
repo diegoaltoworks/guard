@@ -126,6 +126,20 @@ for (const [name, storage] of stores) {
         assert.equal(await open('2', 'N100', 'AB1 2CD'), 'open');
       });
 
+      it('many sources, one order: protects it, and its owner still gets in', async () => {
+        const { open, intent, guard, sent } = site();
+        for (let i = 0; i < 3; i++) assert.equal(await open(`a${i}`, 'N100', 'XX1 1XX'), 'wrong');
+        assert.equal(await open('b1', 'N100', 'YY2 2YY'), 'challenge', 'wrong postcode');
+        assert.equal(await open('b2', 'N100', 'AB1 2CD'), 'challenge', 'right postcode looks the same');
+        await sleep(40);
+        assert.deepEqual(sent.map((d) => d.to), ['ada@example.com'], 'only the owner gets a code');
+        const code = sent[0]!.code;
+        assert.equal(next(await guard.respond({ ...intent('b1', 'N100', 'YY2 2YY'), answer: code })), 'challenge');
+        assert.equal((await guard.respond({ ...intent('b2', 'N100', 'AB1 2CD'), answer: code })).allowed, true);
+        assert.equal(await open('b2', 'N100', 'AB1 2CD'), 'open');
+        assert.equal(await open('b3', 'N200', 'EF3 4GH'), 'open', 'other orders are unaffected');
+      });
+
       it('correcting a wrong postcode gets a real code at once', async () => {
         const { open, sent } = site();
         for (let i = 0; i < 3; i++) await open(`a${i}`, 'N100', 'XX1 1XX');
@@ -205,6 +219,85 @@ for (const [name, storage] of stores) {
 
     const limits = [{ per: 'ip', max: 100, window: '1m' }] as const;
 
+    it('challenges once, grants, and ties the grant to whoever asked, and to the subject', async () => {
+      const { guard, sent } = setup(storage, { pay: { limits, challenge: {} } });
+      const c = { ...base, action: 'pay' as const };
+      const first = await guard.request(c);
+      assert.equal(next(first), 'challenge');
+      assert.deepEqual(await guard.request(c), first, 'asking again with the same id sends nothing');
+      assert.equal(sent.length, 1);
+      const code = sent[0]!.code;
+      assert.equal(next(await guard.respond({ ...c, visitor: 'v2', answer: code })), 'stop');
+      assert.equal(next(await guard.respond({ ...c, subject: 'r2', answer: code })), 'stop');
+      assert.equal(next(await guard.respond({ ...c, answer: wrong(code) })), 'challenge');
+      const { grant, ...rest } = await guard.respond({ ...c, answer: code });
+      assert.deepEqual(rest, { allowed: true });
+      assert.ok(grant?.id);
+      assert.equal((await guard.request(c)).allowed, true);
+      assert.equal(next(await guard.respond({ ...c, answer: code })), 'stop', 'single use');
+      assert.equal(next(await guard.request({ ...c, visitor: 'v2' })), 'challenge');
+      assert.equal(next(await guard.request({ ...c, subject: 'r2' })), 'challenge');
+    });
+
+    describe('two actions on one subject', () => {
+      const two = () => {
+        const s = setup(storage, { act: { limits, challenge: {} }, other: { limits, challenge: {} }, look: { limits } });
+        const on = (detail: string, more = {}) => ({ ...base, action: 'act' as const, metadata: { detail, n: 1 }, ...more });
+        return { ...s, on };
+      };
+
+      it('a code only works for the action it was sent for', async () => {
+        const { guard, sent, on } = two();
+        await guard.request(on('A'));
+        await guard.request(on('B'));
+        assert.equal(next(await guard.respond({ ...on('B'), answer: sent[0]!.code })), 'challenge', 'code A on B');
+        assert.equal(next(await guard.respond({ ...on('A'), answer: sent[1]!.code })), 'stop', 'code B on A');
+        assert.equal((await guard.respond({ ...on('B'), answer: sent[1]!.code })).allowed, true);
+        assert.equal(next(await guard.redeem(on('A'))), 'stop');
+        assert.equal(next(await guard.redeem({ ...on('B'), action: 'other' })), 'stop');
+        assert.equal((await guard.redeem(on('B'))).allowed, true);
+      });
+
+      it('leaving the metadata out does not get round it', async () => {
+        const { guard, sent, on } = two();
+        const { metadata: _, ...bare } = on('A');
+        await guard.request(on('A'));
+        await guard.respond({ ...on('A'), answer: sent[0]!.code });
+        assert.equal(next(await guard.redeem(bare)), 'stop');
+        assert.equal((await guard.redeem(on('A'))).allowed, true);
+      });
+
+      it('a new request kills the old code', async () => {
+        const { guard, sent, on, details } = two();
+        await guard.request(on('A'));
+        await guard.request(on('B'));
+        assert.equal(next(await guard.respond({ ...on('A'), answer: sent[0]!.code })), 'stop');
+        assert.equal(details().at(-1), 'intent_changed');
+        assert.equal(next(await guard.redeem(on('A'))), 'stop');
+      });
+
+      it('a new request kills the old grant', async () => {
+        const { guard, sent, on } = two();
+        await guard.request(on('A'));
+        await guard.respond({ ...on('A'), answer: sent[0]!.code });
+        await guard.request(on('B'));
+        assert.equal(next(await guard.redeem(on('A'))), 'stop');
+      });
+
+      it('repeats, other callers, other subjects and open actions leave it alone', async () => {
+        const { guard, sent, on } = two();
+        await guard.request(on('A'));
+        await guard.request({ ...on('A'), metadata: { n: 1, detail: 'A' } });
+        assert.equal(sent.length, 1, 'the order of details does not matter');
+        await guard.request(on('B', { visitor: 'other' }));
+        await guard.request(on('B', { subject: 'r2' }));
+        await guard.request({ ...base, action: 'look' });
+        assert.equal((await guard.respond({ ...on('A'), answer: sent[0]!.code })).allowed, true);
+        await guard.request(on('B', { visitor: 'other' }));
+        assert.equal((await guard.redeem(on('A'))).allowed, true);
+      });
+    });
+
     it('respond does not reveal which details are right', async () => {
       const { raw } = setup(storage, {
         look: { level: 'open', challenge: { maxTries: 3 }, limits: [{ per: 'subject', count: 'failures', max: 1, window: '1h', onHit: 'protect' }] },
@@ -239,6 +332,18 @@ for (const [name, storage] of stores) {
         assert.equal((await raw.respond({ intent: c, signals, challenge: { ...a.challenge, answer: sent[0]!.code } })).challenge, undefined);
       });
 
+      it('a code only works with its own id', async () => {
+        const { raw, sent } = pay();
+        const [a, b] = [await raw.request({ intent: c, signals }), await raw.request({ intent: c, signals })];
+        assert.ok(a.challenge && b.challenge);
+        assert.equal(next(await raw.respond({ intent: c, signals, challenge: { ...b.challenge, answer: sent[0]!.code } })), 'challenge');
+        const passed = await raw.respond({ intent: c, signals, challenge: { ...a.challenge, answer: sent[0]!.code } });
+        assert.ok(passed.grant);
+        for (const grant of [undefined, a.challenge, b.challenge]) assert.equal(next(await raw.redeem({ intent: c, signals, grant })), 'stop');
+        assert.deepEqual(await raw.redeem({ intent: c, signals, grant: passed.grant }), { allowed: true });
+        assert.equal(next(await raw.redeem({ intent: c, signals, grant: passed.grant })), 'stop');
+      });
+
       it('only a right answer gives a grant, and only once', async () => {
         const { raw, sent } = pay();
         const { challenge } = await raw.request({ intent: c, signals });
@@ -247,6 +352,27 @@ for (const [name, storage] of stores) {
         const all = await Promise.all(Array.from({ length: 4 }, () =>
           raw.respond({ intent: c, signals, challenge: { ...challenge, answer: sent[0]!.code } })));
         assert.equal(all.filter((r) => r.grant).length, 1);
+      });
+
+      it('a grant still held means no second challenge', async () => {
+        const { raw, sent } = pay();
+        const { challenge } = await raw.request({ intent: c, signals });
+        assert.ok(challenge);
+        const { grant } = await raw.respond({ intent: c, signals, challenge: { ...challenge, answer: sent[0]!.code } });
+        assert.deepEqual(await raw.request({ intent: c, signals, grant }), { allowed: true, grant });
+        assert.equal(next(await raw.request({ intent: c, signals, challenge })), 'challenge', 'the challenge id is not enough');
+        assert.equal(sent.length, 2);
+      });
+
+      it('anything made up, missing or odd is refused, and a request with one starts afresh', async () => {
+        const { raw, sent } = pay();
+        for (const id of ['made-up', 'a.b', 'a.b.c', '.', '', ' ', undefined, null, 5, {}, 'x'.repeat(5_000)] as never[]) {
+          assert.deepEqual(await raw.respond({ intent: c, signals, challenge: { id, answer: '123456' } }), { allowed: false });
+          assert.equal(next(await raw.redeem({ intent: c, signals, grant: { id } })), 'stop');
+        }
+        const fresh = await raw.request({ intent: c, signals, challenge: { id: 'made-up' } });
+        assert.ok(fresh.challenge && fresh.challenge.id !== 'made-up', 'a caller never picks its own');
+        assert.equal(sent.length, 1);
       });
     });
 
@@ -286,6 +412,36 @@ for (const [name, storage] of stores) {
       assert.deepEqual([await may('pay'), await may('pay', 'r2')], [false, true]);
     });
 
+    it('redeem: one grant allows one write', async () => {
+      const { guard, sent, details } = setup(storage, { pay: { limits, challenge: {} } });
+      const c = { ...base, action: 'pay' as const };
+      const denied = { allowed: false };
+      assert.deepEqual(await guard.redeem(c), denied, 'nothing to redeem yet');
+      await guard.request(c);
+      assert.deepEqual(await guard.redeem(c), denied, 'an open challenge is not a grant');
+      await guard.respond({ ...c, answer: sent[0]!.code });
+      assert.equal((await guard.request(c)).allowed, true, 'asking does not use it up');
+      assert.deepEqual(await guard.redeem({ ...c, subject: 'r2' }), denied);
+      assert.deepEqual(await guard.redeem({ ...c, visitor: 'v2' }), denied);
+      const all = await Promise.all(Array.from({ length: 20 }, () => guard.redeem(c)));
+      assert.equal(all.filter((r) => r.allowed).length, 1);
+      assert.equal(details().filter((d) => d === 'grant_redeemed').length, 1);
+      assert.equal(next(await guard.request(c)), 'challenge', 'the next write needs a new challenge');
+      assert.equal(sent.length, 2);
+    });
+
+    it('redeem: a ban stops it without losing the grant', async () => {
+      const { guard, sent } = setup(storage, { pay: { limits, challenge: {} }, open: { limits } });
+      const c = { ...base, action: 'pay' as const };
+      await guard.request(c);
+      await guard.respond({ ...c, answer: sent[0]!.code });
+      await guard.ban({ signal: 'ip', value: '1.1.1.1' });
+      assert.equal(next(await guard.redeem(c)), 'stop');
+      await guard.unban({ signal: 'ip', value: '1.1.1.1' });
+      assert.equal((await guard.redeem(c)).allowed, true);
+      assert.equal((await guard.redeem({ ...c, action: 'open' })).allowed, true, 'an open strategy needs no grant');
+    });
+
     it('failed responses count as failures by themselves, across callers', async () => {
       const { guard, sent } = setup(storage, {
         pay: {
@@ -301,6 +457,51 @@ for (const [name, storage] of stores) {
       assert.equal(next(await guard.request(c(9))), 'wait');
     });
 
+    it('login: reported failures protect the account, which stays available', async () => {
+      const { guard, sent } = setup(storage, {
+        login: {
+          level: 'open', challenge: {},
+          limits: [{ per: 'subject', count: 'failures', max: 3, window: '15m', onHit: 'protect' }],
+        },
+      }, ({ metadata }) => (metadata['password'] === 'right' ? 'ada@example.com' : undefined));
+      const intent = (visitor: string, password: string) =>
+        ({ ...base, action: 'login' as const, visitor, subject: 'ada', metadata: { password } });
+      const login = async (visitor: string, password: string) => {
+        const r = await guard.request(intent(visitor, password));
+        if (!r.allowed) return next(r);
+        if (password === 'right') return 'in';
+        await guard.reportFailure(intent(visitor, password));
+        return 'wrong';
+      };
+      for (let i = 0; i < 3; i++) assert.equal(await login(`v${i}`, 'wrong'), 'wrong');
+      assert.equal(await login('v9', 'right'), 'challenge', 'even the right password now needs a code');
+      assert.equal(await login('v9', 'wrong'), 'challenge');
+      await sleep(40);
+      sent.length = 0;
+      assert.equal(await login('ada', 'right'), 'challenge');
+      await sleep(40);
+      assert.equal((await guard.respond({ ...intent('ada', 'right'), answer: sent[0]!.code })).allowed, true);
+      assert.equal(await login('ada', 'right'), 'in');
+    });
+
+    it('redeem on an open strategy still wants a grant when one was asked for', async () => {
+      const { guard, sent } = setup(storage, {
+        open: {
+          level: 'open', challenge: {},
+          limits: [{ per: 'ip', max: 1, window: '1m', onHit: 'escalate' }],
+          escalation: { ip: { steps: ['challenge', 'ban'] } },
+        },
+      });
+      const c = { ...base, action: 'open' as const };
+      await guard.request(c);
+      assert.equal((await guard.redeem(c)).allowed, true);
+      assert.equal(next(await guard.request(c)), 'challenge');
+      for (let i = 0; i < 30; i++) assert.equal(next(await guard.redeem(c)), 'stop');
+      await sleep(30);
+      await guard.respond({ ...c, answer: sent[0]!.code });
+      assert.equal((await guard.redeem(c)).allowed, true);
+    });
+
     it('kills a code after max tries, even in parallel', async () => {
       const { guard, sent, details } = setup(storage, { pay: { limits, challenge: { maxTries: 3 } } });
       const c = { ...base, action: 'pay' as const };
@@ -310,6 +511,22 @@ for (const [name, storage] of stores) {
       assert.equal(details().filter((t) => t === 'answer_wrong').length, 2);
       assert.ok(details().includes('answer_exhausted'));
       assert.equal(next(await guard.respond({ ...c, answer: code })), 'stop');
+    });
+
+    it('expires codes and grants, and never carries a grant to another action', async () => {
+      const { guard, sent } = setup(storage, {
+        lax: { limits, challenge: { expires: 150, validFor: '1h' } },
+        strict: { limits, challenge: { validFor: 100 } },
+      });
+      const c = { ...base, action: 'lax' as const };
+      await guard.request(c);
+      await sleep(180);
+      assert.equal(next(await guard.respond({ ...c, answer: sent[0]!.code })), 'stop');
+      await guard.request(c);
+      assert.equal((await guard.respond({ ...c, answer: sent[1]!.code })).allowed, true);
+      await sleep(130);
+      assert.equal((await guard.request(c)).allowed, true);
+      assert.equal(next(await guard.request({ ...c, action: 'strict' })), 'challenge');
     });
 
     it('limits challenges sent for one subject, whoever asks', async () => {
@@ -334,6 +551,22 @@ for (const [name, storage] of stores) {
         assert.equal(next(await guard.request(from('thief', '7.7.7.7'))), 'wait', 'nor does the same device on a new address');
         assert.equal(next(await guard.request(from('owner', '1.1.1.1'))), 'challenge');
         assert.equal(sent.length, 4);
+      });
+
+      it('a source that has passed before keeps a share of its own', async () => {
+        const { guard, sent, events } = setup(storage, { pay });
+        const owner = from('owner', '1.1.1.1');
+        await guard.request(owner);
+        assert.equal((await guard.respond({ ...owner, answer: sent[0]!.code })).allowed, true);
+        await guard.redeem(owner);
+        for (let i = 0; i < 9; i++) await guard.request(from(`v${i}`, `9.9.9.${i}`));
+        assert.equal(next(await guard.request(from('other', '8.8.8.8'))), 'wait', 'the shared allowance is gone');
+        assert.equal(events.filter((e) => e.step === 'issue').at(-1)!.signal, undefined);
+        assert.equal(next(await guard.request({ ...from('owner', '2.2.2.2') })), 'challenge', 'known by its device, on a new address');
+        await guard.request({ ...owner, visitor: 'again' });
+        assert.equal(next(await guard.request({ ...owner, visitor: 'and again' })), 'wait', 'but it has a limit too');
+        for (let i = 0; i < 9; i++) await guard.request(from(`v${i}`, `9.9.9.${i}`, 'r2'));
+        assert.equal(next(await guard.request({ ...from('owner', '3.3.3.3', 'r2'), visitor: 'other subject' })), 'wait', 'known for one subject only');
       });
 
       it('a challenge that reached nobody uses up nothing', async () => {
@@ -469,6 +702,16 @@ it('every escalation timing can be set', async () => {
 
 describe('failure handling', () => {
   const limits = [{ per: 'ip', max: 5, window: '1m' }] as const;
+  const broken = new Proxy({} as StoragePort, { get: () => async () => { throw new Error('down'); } });
+
+  it('fails closed unless an open strategy opts out', async () => {
+    const { guard, details } = setup(broken, { shut: { limits }, view: { limits, onStorageError: 'allowed' } });
+    assert.deepEqual(await guard.request({ ...base, action: 'shut' }), { allowed: false });
+    assert.equal((await guard.request({ ...base, action: 'view' })).allowed, true);
+    const pay = setup(broken, { pay: { limits, challenge: {} } });
+    assert.equal(next(await pay.guard.redeem({ ...base, action: 'pay' })), 'stop');
+    assert.deepEqual(details(), ['storage_error', 'storage_error']);
+  });
 
   it('a failed issue does not leave a stuck challenge', async () => {
     let fail = true;
