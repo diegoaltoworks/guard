@@ -80,6 +80,24 @@ describe('postgres', () => {
     await pool.end();
     server.close();
   });
+  it('takes no lock, and one query, to look', async () => {
+    const asked: string[] = [];
+    let state: unknown = null;
+    const pool = { connect: async () => ({
+      on: () => undefined, removeListener: () => undefined, release: () => undefined,
+      query: async (text: string, values: unknown[] = []) => {
+        asked.push(/^\w+/.exec(text)?.[0] ?? '');
+        if (text.startsWith('UPDATE')) state = values[1];
+        return { rows: [{ state, now: Date.now() }] };
+      },
+    }) };
+    const storage = postgresStorage({ pool });
+    const grant = { key: 'k:{row}:grant', intentHash: 'i', maxAgeMs: 1_000 };
+    assert.equal(await storage.redeemGrant(grant), false);
+    assert.deepEqual(asked.splice(0), ['SELECT']);
+    await storage.put({ key: 'k:{row}:ban' });
+    assert.deepEqual(asked.splice(0), ['SELECT', 'BEGIN', 'INSERT', 'UPDATE', 'COMMIT']);
+  });
   it('refuses a table name that is not one', () => {
     const pool = { connect: async () => { throw new Error('never'); } };
     assert.throws(() => postgresStorage({ pool, table: 'x; DROP TABLE users' }), /table name/);

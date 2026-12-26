@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import pg from 'pg';
 import { storageContract } from '../src/testing/storage-contract.js';
 import { staysCorrect } from './correct.js';
 import { databases, openStore, prepare } from './databases.js';
@@ -35,6 +36,28 @@ for (const kind of kinds.filter((k) => !only || k === only)) {
   let next = 0;
   storageContract({ name: target.kind, open: () => stores[next++]!.storage });
   staysCorrect(target.kind, async () => ({ target, stop }));
+
+  if (kind === 'postgres') {
+    it('looks at a row without waiting for whoever is changing it', async () => {
+      const [{ storage }] = stores as [typeof stores[number]];
+      const id = `look-${Date.now()}`;
+      const key = (name: string) => `test:{${id}}:${name}`;
+      await storage.put({ key: key('ban') });
+      const other = new pg.Client({ connectionString: target.url });
+      await other.connect();
+      try {
+        await other.query('BEGIN');
+        assert.equal((await other.query('SELECT id FROM guard_state WHERE id = $1 FOR UPDATE', [id])).rows.length, 1);
+        const keys = { ban: key('ban'), block: key('block'), protect: key('protect'), strikes: key('strikes'), wait: key('wait'), challenge: key('challenge'), ignored: key('ignored'), persisted: key('persisted') };
+        const started = performance.now();
+        const { state } = await storage.judge({ mode: 'check', keys, windows: [], ladder: [], burst: 0, burstMs: 1, persist: 0, persistMs: 1, memoryMs: 1 });
+        assert.equal(state, 'ban');
+        assert.ok(performance.now() - started < PROMPT_MS);
+      } finally {
+        await other.end();
+      }
+    });
+  }
 
   describe(`when ${target.kind} goes away`, () => {
     let wire: Awaited<ReturnType<typeof startWire>>;
