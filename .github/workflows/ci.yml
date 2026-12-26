@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -29,6 +30,7 @@ jobs:
           REDIS_URL: redis://127.0.0.1:6379
       - run: npm run check:examples
       - run: npm run check:types
+      - run: npm run check:package
       - run: npm run check:docs
   stress:
     runs-on: ubuntu-latest

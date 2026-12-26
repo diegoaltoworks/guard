@@ -58,3 +58,13 @@ A change to behaviour carries its docs. `npm run check:docs` checks the links, t
 The docs site is built from these same pages by `npm run site`, into `_site`. A push to `main` publishes it to GitHub Pages. Add a new page to the list in `tools/site.mjs`.
 
 Diagrams are drawn by `tools/diagrams.mjs`, and the numbered flows come from `tools/flows.mjs`. Code samples in the docs use the same step numbers, so change both together. Edit the file, then run `npm run diagrams`. `npm run diagrams:export` then refreshes the copies in `assets/diagrams/svg` and `png`, for slides. It needs Chrome.
+
+## Releasing
+
+1. Move what changed into a new section of [CHANGELOG.md](CHANGELOG.md), headed with the version: `## 0.2.0`.
+2. Commit it, then run `npm version minor`, or `patch` or `major`. That sets the version and makes the tag.
+3. Run `git push --follow-tags`.
+
+The tag starts [`release.yml`](.github/workflows/release.yml). It runs all of CI, checks that the tag, `package.json` and the changelog agree, publishes to npm, and makes a GitHub release from the changelog.
+
+It uses npm's trusted publishing, so there is no token to keep. The package's settings on npmjs.com name this repository and `release.yml` as its trusted publisher.

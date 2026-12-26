@@ -107,15 +107,17 @@
     "stress": "npm run stress:build && node --test --test-timeout=180000 .stress-build/stress/correctness.test.js .stress-build/stress/failure.test.js",
     "stress:databases": "npm run stress:build && node --test --test-timeout=300000 .stress-build/stress/databases.test.js",
     "stress:load": "npm run stress:build && node .stress-build/stress/load.js",
+    "prepublishOnly": "npm test && npm run build",
     "check:examples": "npm run build && rm -rf .examples-build && tsc -p tsconfig.examples.json --noEmit false --outDir .examples-build && node --test .examples-build/*.test.js",
     "check:types": "npm run build && tsc -p tsconfig.registry.json",
     "example": "npm run build --silent && tsc -p tsconfig.examples.json --noEmit false --outDir .examples-build && node .examples-build/quickstart.js",
     "diagrams": "node tools/diagrams.mjs && node tools/paths.mjs",
     "diagrams:export": "node tools/export-diagrams.mjs",
     "site": "node tools/site.mjs",
+    "check:package": "npm run build && node tools/check-package.mjs",
     "check:docs": "node tools/check-docs.mjs",
     "lint": "npm run build && eslint .",
-    "check": "npm run lint && npm test && npm run check:examples && npm run check:types && npm run check:docs && npm run site"
+    "check": "npm run lint && npm test && npm run check:examples && npm run check:types && npm run check:package && npm run check:docs && npm run site"
   },
   "devDependencies": {
     "@aws-sdk/client-dynamodb": "^3.1197.0",
@@ -153,5 +155,8 @@
     "rate-limiter-flexible",
     "local-issuer"
   ],
-  "sideEffects": false
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  }
 }
