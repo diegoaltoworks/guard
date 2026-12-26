@@ -1,6 +1,10 @@
+import { randomBytes } from 'node:crypto';
+import type { ChallengePort } from '../ports/challenge.js';
 import type { StoragePort } from '../ports/storage.js';
 import { emptyRow, storageOn, tidy } from '../core/rows.js';
 import type { RowState } from '../core/rows.js';
+import { storedCode } from './stored-code.js';
+import type { CodeStore, StoredCodeOptions } from './stored-code.js';
 
 const SWEEP_MS = 60_000;
 
@@ -20,4 +24,24 @@ export function memoryStorage({ now = Date.now }: { readonly now?: () => number 
     const state = rows.get(id) ?? emptyRow();
     return change(state, at, () => { rows.set(id, state); });
   });
+}
+
+/** Codes kept in this process: not shared between servers, lost on restart. */
+export function memoryChallenge({ send, generate }: Pick<StoredCodeOptions, 'send' | 'generate'>): ChallengePort {
+  const codes = new Map<string, { codeHash: string; expiresAt: Date }>();
+  let sweepAt = Date.now() + SWEEP_MS;
+  const store: CodeStore = {
+    async save({ id, codeHash, expiresAt }) {
+      const now = Date.now();
+      if (now >= sweepAt) {
+        for (const [old, code] of codes) if (code.expiresAt.getTime() <= now) codes.delete(old);
+        sweepAt = now + SWEEP_MS;
+      }
+      codes.set(id, { codeHash, expiresAt });
+    },
+    find: async ({ id }) => codes.get(id),
+    async remove({ id }) { codes.delete(id); },
+  };
+  // The codes don't outlive the process, so neither does the secret.
+  return storedCode({ store, secret: randomBytes(32).toString('hex'), send, ...(generate && { generate }) });
 }

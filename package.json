@@ -31,6 +31,22 @@
     "./local-issuer": {
       "types": "./dist/adapters/local-issuer.d.ts",
       "default": "./dist/adapters/local-issuer.js"
+    },
+    "./stored-code": {
+      "types": "./dist/adapters/stored-code.d.ts",
+      "default": "./dist/adapters/stored-code.js"
+    },
+    "./remote-issuer": {
+      "types": "./dist/adapters/remote-issuer.d.ts",
+      "default": "./dist/adapters/remote-issuer.js"
+    },
+    "./guard-service": {
+      "types": "./dist/adapters/guard-service.d.ts",
+      "default": "./dist/adapters/guard-service.js"
+    },
+    "./remote-guard": {
+      "types": "./dist/adapters/remote-guard.d.ts",
+      "default": "./dist/adapters/remote-guard.js"
     }
   },
   "files": [

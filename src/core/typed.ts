@@ -1,4 +1,5 @@
 /** Narrowing from `unknown`. The only file with type assertions, so they can all be read together. */
+import type { Guard } from './guard.js';
 
 export const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -21,3 +22,7 @@ export const withMethods = <T extends object>(v: unknown, ...methods: readonly E
 
 /** Whether the object has this key, so it can be read by it. */
 export const isKeyOf = <K extends string>(o: { readonly [P in K]: unknown }, key: string): key is K => Object.hasOwn(o, key);
+
+/** The guard checks whatever it is given, so a call from the network can be handed on as it came. */
+export const uncheckedGuard = <A extends string>(guard: Guard<A>) =>
+  guard as unknown as Readonly<Record<Exclude<keyof Guard, 'run'>, (args: Readonly<Record<string, unknown>>) => Promise<unknown>>>;
