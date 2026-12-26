@@ -28,3 +28,36 @@ jobs:
         env:
           REDIS_URL: redis://127.0.0.1:6379
       - run: npm run check:types
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The tests start, pause and kill servers of their own, so a service container won't do.
+      - run: sudo apt-get update && sudo apt-get install -y redis-server
+      - run: npm run stress
+      - run: npm run stress:load
+  databases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        store: [sqlite, postgres, mysql, mongodb, dynamodb]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - if: matrix.store != 'sqlite'
+        run: docker compose -f stress/compose.yml up --detach --wait ${{ matrix.store }}
+      - run: npm run stress:databases
+        env:
+          STRESS_ONLY: ${{ matrix.store }}

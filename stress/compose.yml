@@ -1,0 +1,33 @@
+# The databases for `npm run stress:databases`. They keep nothing, and listen on this machine only.
+name: guard-stress
+services:
+  postgres:
+    image: postgres:17
+    environment: { POSTGRES_PASSWORD: guard, POSTGRES_DB: guard }
+    ports: ['127.0.0.1:55432:5432']
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck: { test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'], interval: 2s, retries: 60 }
+  mysql:
+    image: mysql:8.4
+    environment: { MYSQL_ROOT_PASSWORD: guard, MYSQL_DATABASE: guard }
+    ports: ['127.0.0.1:53306:3306']
+    tmpfs: [/var/lib/mysql]
+    # Over TCP, because the server that only sets things up doesn't listen there.
+    healthcheck: { test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-uroot', '-pguard'], interval: 2s, retries: 60 }
+  mongodb:
+    image: mongo:8
+    command: [--replSet, guard, --bind_ip_all]
+    ports: ['127.0.0.1:57017:27017']
+    tmpfs: [/data/db]
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "try { rs.status() } catch { rs.initiate({ _id: 'guard', members: [{ _id: 0, host: '127.0.0.1:27017' }] }) } if (!db.hello().isWritablePrimary) quit(1)"
+      interval: 2s
+      retries: 60
+  dynamodb:
+    image: amazon/dynamodb-local:2.5.2
+    ports: ['127.0.0.1:58000:8000']
