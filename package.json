@@ -56,6 +56,10 @@
       "types": "./dist/adapters/rate-limiter-flexible.d.ts",
       "default": "./dist/adapters/rate-limiter-flexible.js"
     },
+    "./opentelemetry": {
+      "types": "./dist/adapters/opentelemetry.d.ts",
+      "default": "./dist/adapters/opentelemetry.js"
+    },
     "./local-issuer": {
       "types": "./dist/adapters/local-issuer.d.ts",
       "default": "./dist/adapters/local-issuer.js"
@@ -75,6 +79,18 @@
     "./remote-guard": {
       "types": "./dist/adapters/remote-guard.d.ts",
       "default": "./dist/adapters/remote-guard.js"
+    },
+    "./prometheus": {
+      "types": "./dist/adapters/prometheus.d.ts",
+      "default": "./dist/adapters/prometheus.js"
+    },
+    "./loggers": {
+      "types": "./dist/adapters/loggers.d.ts",
+      "default": "./dist/adapters/loggers.js"
+    },
+    "./flags": {
+      "types": "./dist/adapters/flags.d.ts",
+      "default": "./dist/adapters/flags.js"
     }
   },
   "files": [
@@ -86,8 +102,9 @@
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json",
     "test": "rm -rf .test-build && tsc -p tsconfig.test.json && node --test .test-build/test/*.test.js",
+    "check:types": "npm run build && tsc -p tsconfig.registry.json",
     "lint": "npm run build && eslint .",
-    "check": "npm run lint && npm test"
+    "check": "npm run lint && npm test && npm run check:types"
   },
   "devDependencies": {
     "@aws-sdk/client-dynamodb": "^3.1197.0",

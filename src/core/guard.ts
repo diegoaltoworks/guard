@@ -1,23 +1,28 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { canonical } from './canonical.js';
+import { isLive, resolveStrategy } from './resolve.js';
 import {
   allowance, challengeOf, challengeSettings, checkStrategy, isBuiltIn, isExternal, limiterOf, parseStep, windowName,
 } from './strategy.js';
 import type { Ports } from './strategy.js';
 import { entriesOf, isRecord } from './typed.js';
 import { toMs } from './duration.js';
+import { toLogs, toMetrics } from './observe.js';
 import type { BansPort } from '../ports/bans.js';
 import type { ChallengePort, IssuedChallenge } from '../ports/challenge.js';
 import type { AdminCall, GuardedCall, Detail, EventsPort, GuardEvent, Outcome, Step } from '../ports/events.js';
 import type { LimiterPort } from '../ports/limiter.js';
+import type { LoggerPort } from '../ports/logger.js';
+import type { MetricsPort } from '../ports/metrics.js';
+import type { StrategiesPort } from '../ports/strategies.js';
 import type { JudgeInput, Judgement, LadderStep, StoragePort } from '../ports/storage.js';
 import type {
   ActionName, Asker, ChallengeName, Intent, Duration, ExternalLimit, Challenged, From, LimiterName, Mode, Per, RedeemArgs, RequestArgs, RespondArgs, Result, RunArgs, RunResult, Status, Stop,
-  Strategy, Wait, Allowed,
+  Strategy, StrategySource, Wait, Allowed,
 } from './types.js';
 
 
-export interface GuardOptions<A extends ActionName = ActionName> {
+interface Settings {
   readonly storage: StoragePort;
   /** At least 32 characters. Used to hash identifiers before storage. */
   readonly secret: string;
@@ -25,15 +30,27 @@ export interface GuardOptions<A extends ActionName = ActionName> {
   readonly challenges?: { readonly [N in ChallengeName]: ChallengePort };
   /** Limiter ports that a limit can name in `limiter`. */
   readonly limiters?: { readonly [N in LimiterName]: LimiterPort };
-  /** Receives every event. */
+  readonly metrics?: MetricsPort;
+  readonly logger?: LoggerPort;
+  /** Receives every raw event, for alerts or anything the other two don't cover. */
   readonly onEvent?: EventsPort | readonly EventsPort[];
   /** Extra durable ban check, e.g. your database. */
   readonly isBanned?: BansPort;
   /** Keeps background sends alive on serverless platforms, e.g. `waitUntil`. */
   readonly background?: (what: { readonly work: Promise<void> }) => void;
   readonly prefix?: string;
-  /** The rules for each action, by its name. */
-  readonly strategies: { readonly [K in A]: Strategy };
+}
+
+export interface GuardOptions<A extends ActionName = ActionName> extends Settings {
+  /**
+   * The rules for each action, by its name. Any field, or a whole strategy, can be a function
+   * of the intent.
+   */
+  readonly strategies: { readonly [K in A]: StrategySource<K> };
+}
+export interface LiveGuardOptions<A extends ActionName = ActionName> extends Settings {
+  /** A port that supplies the rules. */
+  readonly strategies: StrategiesPort<A>;
 }
 
 export interface Guard<A extends ActionName = ActionName> {
@@ -119,20 +136,33 @@ async function settle<const T extends readonly unknown[]>(work: T): Promise<{ -r
   return Promise.all(work);
 }
 
+const isPort = (s: GuardOptions['strategies'] | StrategiesPort): s is StrategiesPort => typeof s['get'] === 'function';
+
+export function createGuard<A extends ActionName>(options: LiveGuardOptions<A>): Guard<A>;
+// Kept apart, because each gives a far clearer error than the two together.
+// eslint-disable-next-line @typescript-eslint/unified-signatures
 export function createGuard<A extends ActionName>(options: GuardOptions<A>): Guard<A>;
-export function createGuard(options: GuardOptions): Guard {
+export function createGuard(options: GuardOptions | LiveGuardOptions): Guard {
   const { storage, secret, isBanned, background, strategies, prefix = 'guard' } = options;
   if (secret.length < 32) throw new Error('secret must be at least 32 characters');
   const ports: Ports = { challenges: options.challenges ?? {}, limiters: options.limiters ?? {} };
+  const live = isPort(strategies) ? strategies : undefined;
+  const fixed = new Map(Object.entries(isPort(strategies) ? strategies.defaults ?? {} : strategies));
+  /** The ones that are the same for every intent. Only these can be checked at startup. */
   const plain = new Map<string, Strategy>();
-  const sources = Object.entries<unknown>(strategies);
+  const sources = [...fixed].filter(([, source]) => !isLive(source));
   // Twice: the second time, each is also checked against the others.
   for (let round = 0; round < 2; round++) {
-    for (const [name, strategy] of sources) {
+    for (const [name, source] of sources) {
+      const strategy: unknown = source;
       checkStrategy(name, strategy, ports, () => plain.values());
       plain.set(name, strategy);
     }
   }
+  /** The last good strategy from the port, by action. */
+  const lastGood = new Map<string, StrategySource>();
+  /** Live strategies that have been checked, by the object they came as. */
+  const checked = new WeakMap<object, Strategy>();
 
   const hash = (...parts: string[]) =>
     createHmac('sha256', secret).update(JSON.stringify(parts)).digest('base64url');
@@ -195,7 +225,11 @@ export function createGuard(options: GuardOptions): Guard {
     };
   }
 
-  const sinks = [options.onEvent ?? []].flat();
+  const sinks = [
+    options.metrics ? toMetrics(options.metrics) : [],
+    options.logger ? toLogs(options.logger) : [],
+    options.onEvent ?? [],
+  ].flat();
   function emit(event: GuardEvent) {
     for (const sink of sinks) {
       // Observability must never change a decision.
@@ -220,9 +254,47 @@ export function createGuard(options: GuardOptions): Guard {
       throw new Error('intent.metadata must be an object');
     }
     canonical(c.metadata ?? {}); // throws on anything that can't be hashed faithfully
+    if (!live && !fixed.has(c.action)) throw new Error(`No strategy for action "${c.action}"`);
   }
 
-  /** Finds the strategy, applies its mode, then runs the gates. */
+  /** `strategy` to go by, or `shut` when the mode alone decides. Neither, after a failure with nothing to fall back on. */
+  type Loaded = { readonly strategy?: Strategy; readonly shut?: 'off' | 'closed'; readonly error?: unknown };
+
+  async function load(c: Asked, call: GuardedCall): Promise<Loaded> {
+    const name = c.intent.action;
+    const from: From = { intent: c.intent, signals: c.signals };
+    const settle = async (source: StrategySource): Promise<Loaded> => {
+      const resolved = await resolveStrategy(source, from, call !== 'report_failure');
+      if (resolved.shut) return { shut: resolved.shut };
+      const { value } = resolved;
+      const known = typeof value === 'object' && value !== null ? checked.get(value) : undefined;
+      if (known) return { strategy: known };
+      checkStrategy(name, value, ports, () => plain.values());
+      checked.set(value, value);
+      return { strategy: value };
+    };
+    const strategy = live ? undefined : plain.get(name);
+    if (strategy) return { strategy };
+    let failure: unknown;
+    try {
+      const source = live ? await live.get(from) : fixed.get(name);
+      if (source === undefined) throw new Error(`No strategy for action "${name}"`);
+      const loaded = await settle(source);
+      if (live && !live.varies) lastGood.set(name, source);
+      return loaded;
+    } catch (error) {
+      failure = error;
+    }
+    for (const source of live ? [lastGood.get(name), fixed.get(name)] : []) {
+      if (source === undefined) continue;
+      try {
+        return { ...await settle(source), error: failure };
+      } catch { /* try the next one */ }
+    }
+    return { error: failure };
+  }
+
+  /** Loads the strategy, applies its mode, then runs the gates. */
   async function handle(
     call: GuardedCall, c: Asked, onError: (strategy: Strategy) => Result,
     body: (strategy: Strategy, gate: Gate) => Promise<Verdict>,
@@ -231,13 +303,16 @@ export function createGuard(options: GuardOptions): Guard {
     for (const name of RESERVED) {
       if (Object.hasOwn(c.signals, name)) throw new Error(`"${name}" can't be the name of a signal`);
     }
-    const strategy = plain.get(c.intent.action);
-    if (!strategy) throw new Error(`No strategy for action "${c.intent.action}"`);
-    const { mode = 'enforce' } = strategy;
-    const whenDown = mode === 'observe' ? allowed : onError(strategy);
+    const { strategy, shut, error } = await load(c, call);
+    const mode = shut ?? strategy?.mode ?? 'enforce';
+    if (error !== undefined) {
+      emit({ ...labelsOf(c, call, mode), step: 'strategy', outcome: 'error', detail: 'strategy_error', error, durationMs: 0 });
+    }
+    const whenDown = mode === 'observe' ? allowed : strategy ? onError(strategy) : denied;
     return run(call, c, mode, whenDown, async (gate) => {
       if (mode === 'off') return { outcome: 'allowed', detail: 'mode_off', result: allowed };
       if (mode === 'closed' && call !== 'report_failure') return { outcome: 'blocked', detail: 'mode_closed', result: denied };
+      if (!strategy) return { outcome: 'error', detail: 'strategy_error', error, result: denied };
       const missing = missingFrom(c, strategy);
       for (const signal of missing) {
         await gate('signal', signal, () => Promise.resolve({ outcome: 'failed', detail: 'signal_missing' }));
