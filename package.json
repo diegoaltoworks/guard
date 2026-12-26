@@ -106,9 +106,11 @@
     "stress": "npm run stress:build && node --test --test-timeout=180000 .stress-build/stress/correctness.test.js .stress-build/stress/failure.test.js",
     "stress:databases": "npm run stress:build && node --test --test-timeout=300000 .stress-build/stress/databases.test.js",
     "stress:load": "npm run stress:build && node .stress-build/stress/load.js",
+    "check:examples": "npm run build && rm -rf .examples-build && tsc -p tsconfig.examples.json --noEmit false --outDir .examples-build && node --test .examples-build/*.test.js",
     "check:types": "npm run build && tsc -p tsconfig.registry.json",
+    "example": "npm run build --silent && tsc -p tsconfig.examples.json --noEmit false --outDir .examples-build && node .examples-build/quickstart.js",
     "lint": "npm run build && eslint .",
-    "check": "npm run lint && npm test && npm run check:types"
+    "check": "npm run lint && npm test && npm run check:examples && npm run check:types"
   },
   "devDependencies": {
     "@aws-sdk/client-dynamodb": "^3.1197.0",
