@@ -1,18 +1,18 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { canonical } from './canonical.js';
 import {
-  allowance, checkStrategy, isBuiltIn, isExternal, limiterOf, parseStep, windowName,
+  allowance, challengeOf, challengeSettings, checkStrategy, isBuiltIn, isExternal, limiterOf, parseStep, windowName,
 } from './strategy.js';
 import type { Ports } from './strategy.js';
 import { entriesOf, isRecord } from './typed.js';
 import { toMs } from './duration.js';
 import type { BansPort } from '../ports/bans.js';
-import type { ChallengePort } from '../ports/challenge.js';
+import type { ChallengePort, IssuedChallenge } from '../ports/challenge.js';
 import type { AdminCall, GuardedCall, Detail, EventsPort, GuardEvent, Outcome, Step } from '../ports/events.js';
 import type { LimiterPort } from '../ports/limiter.js';
 import type { JudgeInput, Judgement, LadderStep, StoragePort } from '../ports/storage.js';
 import type {
-  ActionName, Asker, ChallengeName, Intent, Duration, ExternalLimit, From, LimiterName, Mode, Per, RequestArgs, Result, Status, Stop,
+  ActionName, Asker, ChallengeName, Intent, Duration, ExternalLimit, Challenged, From, LimiterName, Mode, Per, RequestArgs, RespondArgs, Result, Status, Stop,
   Strategy, Wait, Allowed,
 } from './types.js';
 
@@ -29,6 +29,8 @@ export interface GuardOptions<A extends ActionName = ActionName> {
   readonly onEvent?: EventsPort | readonly EventsPort[];
   /** Extra durable ban check, e.g. your database. */
   readonly isBanned?: BansPort;
+  /** Keeps background sends alive on serverless platforms, e.g. `waitUntil`. */
+  readonly background?: (what: { readonly work: Promise<void> }) => void;
   readonly prefix?: string;
   /** The rules for each action, by its name. */
   readonly strategies: { readonly [K in A]: Strategy };
@@ -36,9 +38,11 @@ export interface GuardOptions<A extends ActionName = ActionName> {
 
 export interface Guard<A extends ActionName = ActionName> {
   request(args: RequestArgs<A>): Promise<Result>;
+  respond(args: RespondArgs<A>): Promise<Result>;
   /**
    * Tell the guard about a failure only you can see: it allowed the request, then your own
-   * check failed, e.g. a wrong password. Never throws on storage errors.
+   * check failed, e.g. a wrong password. Failed `respond` calls are counted for you.
+   * Never throws on storage errors.
    */
   reportFailure(args: Asker & { readonly intent: Intent<A> }): Promise<void>;
   /**
@@ -53,6 +57,7 @@ export interface Guard<A extends ActionName = ActionName> {
 
 const allowed: Allowed = { allowed: true };
 const denied: Stop = { allowed: false };
+const challenged = (id: string): Challenged => ({ allowed: false, challenge: { id } });
 const wait = (ms: number): Wait => ({
   allowed: false, retryAfter: Math.max(1, Math.ceil(ms / 1000)),
 });
@@ -104,7 +109,7 @@ async function settle<const T extends readonly unknown[]>(work: T): Promise<{ -r
 
 export function createGuard<A extends ActionName>(options: GuardOptions<A>): Guard<A>;
 export function createGuard(options: GuardOptions): Guard {
-  const { storage, secret, isBanned, strategies, prefix = 'guard' } = options;
+  const { storage, secret, isBanned, background, strategies, prefix = 'guard' } = options;
   if (secret.length < 32) throw new Error('secret must be at least 32 characters');
   const ports: Ports = { challenges: options.challenges ?? {}, limiters: options.limiters ?? {} };
   const plain = new Map<string, Strategy>();
@@ -122,10 +127,23 @@ export function createGuard(options: GuardOptions): Guard {
 
   // Identifiers are hashed, so no IPs, emails or references sit in the storage.
   // The {braces} mark which keys belong together, for stores that shard.
-  const signalKey = (signal: Per, value: string, suffix: string, root = prefix) =>
+  const signalKey = (signal: Per | 'issues', value: string, suffix: string, root = prefix) =>
     `${root}:{${hash('signal', signal, value)}}:${suffix}`;
+  const challengeKey = (id: string) => `${prefix}:{${hash('challenge', id)}}:challenge`;
+  /** A grant's id starts with its challenge's, because stores that shard must keep the two together. */
+  const grantKey = (id: string) => {
+    const [challenge, own, ...more] = id.split('.');
+    return challenge && own && !more.length ? `${prefix}:{${hash('challenge', challenge)}}:grant:${hash('grant', own)}` : undefined;
+  };
+  /** The key for what the caller sent. Undefined if its id is missing or odd, so nothing can match. */
+  const keySent = (sent: unknown, keyOf: (id: string) => string | undefined) => {
+    const id = idOf(sent);
+    return said(id) && id.length <= 100 ? keyOf(id) : undefined;
+  };
   /** Observing keeps its own state, so it can never affect a strategy that enforces. */
   const rootOf = (strategy: Strategy) => (strategy.mode === 'observe' ? `${prefix}:observe` : prefix);
+  /** What a challenge is for. Change anything here, and its answer and its grant are useless. */
+  const intentHash = (c: Asked) => hash('intent', c.intent.resource, c.intent.subject, c.intent.action, canonical(c.intent.metadata ?? {}));
 
   function judgeInput(
     mode: JudgeInput['mode'], c: Asked, strategy: Strategy, signal: Per, value: string,
@@ -304,6 +322,135 @@ export function createGuard(options: GuardOptions): Guard {
     return findings;
   }
 
+  async function startChallenge(c: Asked, sent: unknown, strategy: Strategy, gate: Gate): Promise<Finding> {
+    const settings = challengeSettings(strategy);
+    const intent = intentHash(c);
+    const old = keySent(sent, challengeKey);
+    const sentId = idOf(sent);
+    if (old && said(sentId)) {
+      const issuedFor = await storage.challengeIntent({ key: old });
+      if (issuedFor === intent) return { outcome: 'challenged', detail: 'challenge_pending', result: challenged(sentId) };
+      // The caller has moved on to something else, so nothing from before may still count.
+      await storage.remove({ keys: [old] });
+    }
+
+    const id = randomUUID();
+    const key = challengeKey(id);
+    // Created first, so an answer can never arrive before it would work.
+    await storage.createChallenge({ key, intentHash: intent, ttlMs: settings.expiresMs });
+    const issued = issue(strategy, c, describe(c, id), key, gate);
+    if (!settings.discreet) return issued;
+    // Waiting here would show, by the delay, that the details were right.
+    background?.({ work: issued.then(() => {}, () => {}) });
+    issued.catch(() => {});
+    return { outcome: 'challenged', detail: 'challenge_issued', result: challenged(id) };
+  }
+
+  const describe = (c: Asked, id: string): IssuedChallenge => ({
+    id, resource: c.intent.resource, subject: c.intent.subject, action: c.intent.action, metadata: c.intent.metadata ?? {},
+  });
+
+  /** Where the challenges sent for one subject are counted: all of them, or those one source asked for. */
+  const issuesKey = (c: Asked, source: readonly string[], suffix: string) =>
+    signalKey('issues', JSON.stringify([c.intent.resource, c.intent.subject, ...source]), suffix);
+
+  /** Counts one more challenge for the subject, unless there have been too many. */
+  async function countIssue(c: Asked, strategy: Strategy) {
+    const settings = challengeSettings(strategy);
+    const member = randomUUID();
+    const count = (source: readonly string[], max: number) => {
+      const at = (suffix: string) => issuesKey(c, source, suffix);
+      return storage.judge({
+        mode: 'request',
+        keys: {
+          ban: at('ban'), block: at('block'), protect: at('known'), strikes: at('strikes'),
+          wait: at('wait'), challenge: at('challenge'), ignored: at('ignored'), persisted: at('persisted'),
+        },
+        windows: [{ key: at('issues'), member, windowMs: settings.issueWindowMs, max, onHit: 'wait', protectMs: 0 }],
+        ladder: [], burst: 0, burstMs: 1, persist: 0, persistMs: 1, memoryMs: 1,
+      });
+    };
+    const sources = sourcesOf(c);
+    const release = () => Promise.all([[], ...sources].map((source) =>
+      storage.uncount({ key: issuesKey(c, source, 'issues'), member })));
+
+    const shares = await Promise.all(sources.map(async (source) =>
+      ({ signal: source[0], ...await count(source, settings.issuePerSource) })));
+    const over = shares.filter((s) => s.state !== 'ok').sort((a, b) => b.retryMs - a.retryMs)[0];
+    // A source that has passed before has a share of its own, outside the subject's allowance.
+    const known = shares.some((s) => s.protected);
+    const total = over || known ? undefined : { signal: undefined, ...await count([], settings.issueMax) };
+    const full = over ?? (total && total.state !== 'ok' ? total : undefined);
+    if (full) await release();
+    return { full, release };
+  }
+
+  function issue(strategy: Strategy, c: Asked, challenge: IssuedChallenge, key: string, gate: Gate): Promise<Finding> {
+    const settings = challengeSettings(strategy);
+    return gate('issue', undefined, async () => {
+      // When discreet, the challenge stays. No answer to it can be right, and nobody can tell.
+      const drop = () => (settings.discreet ? Promise.resolve() : storage.remove({ keys: [key] }));
+      const { full, release } = await countIssue(c, strategy);
+      if (full) {
+        await drop();
+        return { outcome: 'limited', detail: 'issue_limit', signal: full.signal, result: wait(full.retryMs) };
+      }
+      let sent: unknown;
+      try {
+        sent = await challengeOf(strategy, ports)
+          .issue({ challenge, signals: c.signals, expiresInMs: settings.expiresMs });
+      } catch (error) {
+        await Promise.all([drop(), release()]);
+        return { outcome: 'error', detail: 'issue_error', error, result: denied };
+      }
+      if (sent !== true) {
+        // Not counted: only challenges that were sent use up the subject's allowance.
+        await Promise.all([drop(), release()]);
+        return settings.discreet ? { outcome: 'challenged', detail: 'decoy_issued', result: challenged(challenge.id) }
+          : { outcome: 'failed', detail: 'no_recipient', result: denied };
+      }
+      await storage.markIssued({ key });
+      return { outcome: 'challenged', detail: 'challenge_issued', result: challenged(challenge.id) };
+    });
+  }
+
+  async function checkAnswer(c: Asked, sent: unknown, strategy: Strategy): Promise<Finding> {
+    const settings = challengeSettings(strategy);
+    const { id, answer: typed }: Readonly<Record<string, unknown>> = isRecord(sent) ? sent : {};
+    const key = keySent(sent, challengeKey);
+    if (!key || !said(id)) return { outcome: 'failed', detail: 'answer_missing', result: denied };
+    const attempt = await storage.tryChallenge({ key, intentHash: intentHash(c), maxTries: settings.maxTries });
+    if (attempt.state === 'changed') return { outcome: 'failed', detail: 'intent_changed', result: denied };
+    if (attempt.state !== 'ok') return { outcome: 'failed', detail: `answer_${attempt.state}`, result: denied };
+
+    const again = attempt.last ? denied : challenged(id);
+    const finish = async (finding: Finding): Promise<Finding> => {
+      if (attempt.last) await storage.remove({ keys: [key] });
+      return finding;
+    };
+    let answer: unknown;
+    try {
+      answer = await challengeOf(strategy, ports).verify({
+        challenge: describe(c, id), signals: c.signals, answer: typeof typed === 'number' ? String(typed) : said(typed) ? typed : '',
+      });
+    } catch (error) {
+      return finish({ outcome: 'error', detail: 'verify_error', error, result: again });
+    }
+    // Nothing but true counts, whatever a port returns. And an answer counts only if the challenge was sent.
+    if (answer !== true || !attempt.issued) {
+      return finish({ outcome: 'failed', detail: attempt.last ? 'answer_exhausted' : 'answer_wrong', result: again });
+    }
+    const grant = { id: `${id}.${randomUUID()}` };
+    const at = grantKey(grant.id);
+    const [passed] = await Promise.all([
+      at !== undefined && storage.passChallenge({ key, grantKey: at, grantMs: settings.validForMs }),
+      ...sourcesOf(c).map((source) => storage.put({ key: issuesKey(c, source, 'known'), ttlMs: KNOWN_MS })),
+    ]);
+    return passed
+      ? { outcome: 'allowed', detail: 'answer_correct', result: { allowed: true, grant } }
+      : { outcome: 'failed', detail: 'answer_missing', result: denied };
+  }
+
   /** Adds one to every failure limit whose signal is present. */
   const countFailure = (c: Asked, strategy: Strategy, gate: Gate): Promise<Finding[]> =>
     settle(signalsOf(c)
@@ -311,6 +458,18 @@ export function createGuard(options: GuardOptions): Guard {
         isBuiltIn(l) && l.count === 'failures' && l.per === signal))
       .map(([signal, value]) =>
         gate('failure', signal, () => judgeSignal('failure', c, strategy, signal, value))));
+
+  /**
+   * A passed challenge lifts the demand for one, and gives whoever was challenged a fresh
+   * window. Other limits keep counting, and strikes stay.
+   */
+  async function relax(c: Asked, strategy: Strategy, findings: Finding[]) {
+    const challenged = new Set(findings.filter((f) => f.outcome === 'challenged').map((f) => f.signal));
+    await Promise.all(signalsOf(c).filter(([signal]) => challenged.has(signal)).map(([signal, value]) => {
+      const { keys, windows } = judgeInput('request', c, strategy, signal, value);
+      return storage.remove({ keys: [keys.challenge, keys.ignored, keys.persisted, ...windows.map((w) => w.key)] });
+    }));
+  }
 
   /** Bans and blocks set by hand or by your own code. */
   async function admin(call: AdminCall, signal: Per, change: () => Promise<void>) {
@@ -326,8 +485,8 @@ export function createGuard(options: GuardOptions): Guard {
   }
 
   const guard: Guard = {
-    async request(args) {
-      const c = asked(args);
+    async request({ challenge, ...rest }) {
+      const c = asked(rest);
       return handle('request', c, (s) => (s.onStorageError === 'allowed' ? allowed : denied), async (strategy, gate) => {
         const findings = await judgeAll(c, strategy, gate);
         const stop = worst(findings);
@@ -335,12 +494,49 @@ export function createGuard(options: GuardOptions): Guard {
 
         const escalated = findings.find((f) => f.outcome === 'challenged');
         const guarded = findings.find((f) => f.detail === 'protected');
-        // Nothing here can confirm the caller, so refuse.
-        if (escalated || guarded || strategy.level === 'sensitive') {
+        if (strategy.challenge && (escalated || strategy.level === 'sensitive' || guarded)) {
           const cause = (escalated ?? guarded)?.signal;
-          return { ...(cause ? { signal: cause } : {}), outcome: 'challenged', result: denied };
+          if (strategy.mode === 'observe') {
+            // Nobody is really challenged, so assume they would have passed.
+            if (escalated) await relax(c, strategy, findings);
+            return { ...(cause ? { signal: cause } : {}), outcome: 'challenged', detail: 'mode_observe', result: allowed };
+          }
+          const started = await gate('challenge', undefined, () => startChallenge(c, challenge, strategy, gate));
+          return { ...(cause ? { signal: cause } : {}), ...started, result: started.result ?? denied };
         }
+        // Validation prevents this. If it ever happens, refuse.
+        if (escalated) return { ...escalated, result: denied };
         return { outcome: 'allowed', result: allowed };
+      });
+    },
+
+    async respond(args) {
+      const c = asked(args);
+      return handle('respond', c, () => denied, async (strategy, gate) => {
+        if (strategy.mode === 'observe') return { outcome: 'allowed', detail: 'mode_observe', result: allowed };
+        // The strategy may have changed since the challenge was issued. Asking again is safe.
+        if (!strategy.challenge) return { outcome: 'failed', detail: 'answer_missing', result: denied };
+        const stops = await settle(signalsOf(c).map(([signal, value]) =>
+          gate('signal', signal, () => judgeSignal('peek', c, strategy, signal, value))));
+        // A wait is no reason to refuse an answer. Only blocks and bans are.
+        const stop = worst(stops.filter((f) => f.outcome !== 'limited'));
+        if (stop) return stop;
+
+        const answer = await gate('verify', undefined, () => checkAnswer(c, args.challenge, strategy));
+        if (answer.detail === 'answer_correct') await relax(c, strategy, stops);
+        if (answer.detail === 'answer_wrong' || answer.detail === 'answer_exhausted') {
+          const counted = await countFailure(c, strategy, gate);
+          // One mistake, one strike: skip anyone the failure count has just penalised.
+          const struck = new Set(counted.filter((f) => f.detail?.endsWith('_started') && f.outcome !== 'done')
+              .map((f) => f.signal));
+          if (answer.detail === 'answer_exhausted') {
+            await settle(signalsOf(c)
+              .filter(([signal]) => strategy.escalation?.[signal] && !struck.has(signal))
+              .map(([signal, value]) =>
+                gate('strike', signal, () => judgeSignal('exhausted', c, strategy, signal, value))));
+          }
+        }
+        return { ...answer, result: answer.result ?? denied };
       });
     },
 
@@ -388,6 +584,9 @@ const subjectOf = (c: Asked) => `${c.intent.resource}:${c.intent.subject}`;
 
 const said = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
 
+/** The id a caller sent back, whatever they sent. */
+const idOf = (sent: unknown) => (isRecord(sent) ? sent['id'] : undefined);
+
 /** Every signal this call has, by name. Empty ones, and anything that isn't text, count as missing. */
 function signalsOf(c: Asked): readonly (readonly [Per, string])[] {
   const { ip, userAgent } = c.signals;
@@ -401,6 +600,12 @@ const TURNS: Readonly<Partial<Record<Per, number>>> = {
   device: 0, ip: 0, ipAgent: 0, subject: 2, userAgent: 2, hostname: 2, client: 2, channel: 2, action: 3,
 };
 const turnOf = (signal: Per) => TURNS[signal] ?? 1;
+
+/** How long a source is remembered for passing a challenge. */
+const KNOWN_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** What tells one caller from another. The rest are shared by many people, or easy to change. */
+const sourcesOf = (c: Asked) => signalsOf(c).filter(([signal]) => signal === 'device' || signal === 'ip');
 
 /** What the strategy asks about and this call doesn't say. Without it, a check can't be made. */
 function missingFrom(c: Asked, strategy: Strategy): readonly Per[] {

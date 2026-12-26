@@ -27,6 +27,10 @@
     "./rate-limiter-flexible": {
       "types": "./dist/adapters/rate-limiter-flexible.d.ts",
       "default": "./dist/adapters/rate-limiter-flexible.js"
+    },
+    "./local-issuer": {
+      "types": "./dist/adapters/local-issuer.d.ts",
+      "default": "./dist/adapters/local-issuer.js"
     }
   },
   "files": [
