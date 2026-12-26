@@ -42,7 +42,7 @@ A refusal looks the same as from any other call. When it was allowed, you get `{
 | Field | Required | What it is |
 |---|---|---|
 | `resource` | yes | The kind of thing: `account`, `order`. Fixed names, never ids |
-| `subject` | yes | Which one. A reference on two resources is two subjects |
+| `subject` | yes | Which one, as text. A reference on two resources is two subjects |
 | `action` | yes | What is being done: `changeEmail`, `withdraw`. Picks the strategy. Fixed names, never ids |
 | `metadata` | no | The particulars that must not change: `{ newEmail: 'new@example.com' }`. A code approves exactly these |
 

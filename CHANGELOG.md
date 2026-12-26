@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.1
+
+Safe to run beside 0.1.0: what is kept in storage has not changed.
+
+- **Postgres:** a check that changes nothing no longer locks its row. Callers who share a signal, such as `client`, no longer wait for each other because of it
+- **Intent:** `subject` must be text. Before, an object was accepted, and every object counted as the same subject. A number now throws too
+- **`ban` and `block`:** an invalid duration rejects the promise. The guard service answers 400, not 500
+- **`remoteGuard` and `remoteIssuer`:** `timeoutMs` now covers `headers` too
+- **`remoteGuard`:** an `onError` that fails no longer changes the answer. `HttpError` is exported, so you can check for it
+- **Secrets and tokens:** one that isn't set now gives a clear message
+- **Types:** `LiveGuardOptions` is exported
+- **Docs:** a guide to [running several copies](docs/guides/run-several-copies.md), and which TypeScript settings to use
+
 ## 0.1.0
 
 First version.

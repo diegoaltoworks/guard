@@ -22,6 +22,7 @@ To find the setup that matches yours, use [Choose a flow](choose-a-flow.md): it 
 
 - [Change rules live](change-rules-live.md): modes and flags
 - [Run guard as a service](run-guard-as-a-service.md): one service with the storage and secrets, called by many apps
+- [Run several copies](run-several-copies.md): deployments, timeouts, stopping and connections
 - [Vary rules by request](vary-rules-by-request.md): stricter for large amounts, for example
 
 ## Connect your own services

@@ -28,7 +28,7 @@ A Redis Cluster works too: pass an ioredis `Cluster` to `fromIoredis`.
 
 ## Other databases
 
-Each keeps one record for each thing it counts, and changes it in one atomic step. They write on nearly every request, and calls about the same thing wait for each other. A limit per `action` is one record for everyone, so it is the first to get busy.
+Each keeps one record for each thing it counts, and changes it in one atomic step. They write on nearly every request, and calls that change the same record wait for each other. A limit per `action` is one record for everyone, so it is the first to get busy. A signal that nothing counts is only read, so it holds nobody up.
 
 **You create the table, once, in your own migration.** The guard never creates or alters one, so its database user only needs to read, insert and update rows. MongoDB makes the collection by itself, and needs only the index. All of them take a different name as `table`, except MongoDB, where you pass the collection.
 
@@ -97,6 +97,9 @@ const storage = sqliteStorage({ db });
 It works on the main thread, so a wait for another process holds up everything else in yours. Never put the file on a network drive.
 
 ### For all of them
+
+- **Connect to the primary**, never to a copy that may be behind. If something in between shares out reads, turn that off for the guard.
+- **Allow several connections for each call:** one for each signal you pass. See [Run several copies](../guides/run-several-copies.md#size-the-connections).
 
 - **Set timeouts**, as above. The guard has none of its own.
 - **Clear out old rows on a schedule** in Postgres, MySQL and SQLite: delete where `expires_at` is in the past, in milliseconds. Leave those where it is null: they hold a ban with no end.

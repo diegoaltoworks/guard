@@ -22,7 +22,7 @@ The core only makes decisions. Everything else is a **port** that you plug an **
 | `@diegoaltoworks/guard/stored-code` | `storedCode` |
 | `@diegoaltoworks/guard/remote-issuer` | `remoteIssuer` |
 | `@diegoaltoworks/guard/guard-service` | `guardService`, `appsByToken`, to put a guard behind HTTP |
-| `@diegoaltoworks/guard/remote-guard` | `remoteGuard`, to call it |
+| `@diegoaltoworks/guard/remote-guard` | `remoteGuard`, to call it, and `HttpError` |
 | `@diegoaltoworks/guard/rate-limiter-flexible` | `fromRateLimiterFlexible` |
 | `@diegoaltoworks/guard/opentelemetry` | `openTelemetryMetrics` |
 | `@diegoaltoworks/guard/prometheus` | `prometheusMetrics` |

@@ -152,8 +152,7 @@
     "ports-and-adapters",
     "security",
     "opentelemetry",
-    "rate-limiter-flexible",
-    "local-issuer"
+    "rate-limiter-flexible"
   ],
   "sideEffects": false,
   "publishConfig": {

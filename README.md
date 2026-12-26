@@ -30,7 +30,7 @@ It is a TypeScript library with no dependencies. You bring the storage and the w
 npm install @diegoaltoworks/guard
 ```
 
-It needs Node 20 or later. If more than one server runs your app, it also needs a shared store, such as Redis or Postgres. In a cluster, you can [run guard as a service](docs/guides/run-guard-as-a-service.md), so that only one service has access to that store.
+It needs Node 20 or later, and is published as ES modules. If more than one server runs your app, it also needs a shared store, such as Redis or Postgres. In a cluster, you can [run guard as a service](docs/guides/run-guard-as-a-service.md), so that only one service has access to that store.
 
 ## Example
 

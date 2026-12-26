@@ -35,7 +35,7 @@ From `@diegoaltoworks/guard/remote-guard`. Returns a guard with every [method](a
 |---|---|---|
 | `url` | required | Where the service is. Must be HTTPS, except on localhost |
 | `headers` | none | A function that returns the headers for each call, such as a token |
-| `timeoutMs` | 5000 | How long to wait for a reply |
+| `timeoutMs` | 5000 | How long to wait for `headers` and the reply together |
 | `allowHttp` | `false` | Allows plain HTTP, for a network that encrypts traffic itself, such as a service mesh |
 | `allowWhenDown` | none | Open actions whose `request` is allowed when the service can't be reached |
 | `onError` | none | Receives `{ call, action, error }` when the service can't be reached or fails |
@@ -43,7 +43,7 @@ From `@diegoaltoworks/guard/remote-guard`. Returns a guard with every [method](a
 | What happened | What the app sees |
 |---|---|
 | No reply, a timeout, a 5xx or a reply that isn't a result | `{ allowed: false }`, and `onError` is called |
-| Any other 4xx, such as a wrong token or a call it may not make | It throws |
+| Any other 4xx, such as a wrong token or a call it may not make | It throws an `HttpError`, which has the `status` |
 | `ban`, `unban`, `block` or `unblock` fails | It throws |
 
 ## HTTP

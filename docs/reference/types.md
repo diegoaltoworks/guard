@@ -2,6 +2,10 @@
 
 If it compiles, the names are right, every strategy has the parts it needs, and every result is handled. Most of that works with no setup. One declaration does the rest.
 
+## Set up TypeScript
+
+The package is ES modules only. Set `moduleResolution` to `nodenext` or `bundler`: the older `node` setting can't find imports such as `@diegoaltoworks/guard/redis`. In a CommonJS project, use `await import('@diegoaltoworks/guard')`, or `require` on a version of Node that can load ES modules with it.
+
 ## Say what your system has
 
 Put this in one file. Every name is then checked everywhere, and completed by your editor.

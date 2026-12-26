@@ -1,0 +1,46 @@
+# Run several copies
+
+Copies of an app, or of the [guard service](run-guard-as-a-service.md), share one store. Limits, tries and grants stay exact across them, whichever copy answers. This page covers what is yours to set up.
+
+## Give every copy the same settings
+
+Use the same `secret`, `prefix`, rules and issuer secret in each one.
+
+- **During a deployment**, old and new copies run side by side, and each applies its own rules. To change rules for all of them at once, [change them live](change-rules-live.md).
+- **Changing the guard's `secret`** resets every count, block, ban, challenge and grant. While copies hold different ones, they don't see each other's.
+- **Changing an issuer's secret** ends the codes already sent. They count as wrong answers, so do it at a quiet time. Users ask for another code.
+
+## Set timeouts from the inside out
+
+Each call waits for the ones inside it, so the outer one needs the longest timeout:
+
+1. The store, such as 500 ms. [Storage](../reference/storage.md) shows how to set it.
+2. The issuer or the message provider. `remoteIssuer` waits 5 seconds unless you set `timeoutMs`.
+3. `remoteGuard`, which also waits 5 seconds by default. Set it above the other two together.
+
+If the outer one gives up first, the user is refused while a code is on its way to them.
+
+## Finish sending before a copy stops
+
+A [discreet](../reference/configuration.md#challenge) challenge replies before the code is sent. Keep track of those sends, and wait for them when the copy is told to stop:
+
+```ts
+const sends = new Set<Promise<void>>();
+const guard = createGuard({
+  // ...
+  background: ({ work }) => {
+    sends.add(work);
+    void work.then(() => sends.delete(work));
+  },
+});
+
+process.once('SIGTERM', () => {
+  server.close(() => void Promise.all(sends).then(() => process.exit(0)));
+});
+```
+
+On a serverless platform, pass the work to `waitUntil` instead.
+
+## Size the connections
+
+The guard checks every signal you pass, and does so at the same time. With a database, one call can use a connection for each signal. Allow for that in the pool, and set a limit on how long a call waits for a connection.

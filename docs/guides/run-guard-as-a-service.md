@@ -47,7 +47,7 @@ createServer(service).listen(8080);
 ```
 
 - **Give each app its own token, and only the calls it makes.** Here the downstream server can ask, and only the upstream server can redeem.
-- **Run as many copies as you need.** They share the storage and the secrets, and a grant still works once.
+- **Run as many copies as you need.** They share the storage and the secrets, and a grant still works once. See [Run several copies](run-several-copies.md).
 - **Serve it over HTTPS,** or inside a network that encrypts traffic between services.
 - **Let only this service reach the storage.** In Kubernetes, use a `NetworkPolicy`.
 
