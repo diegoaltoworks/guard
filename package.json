@@ -23,6 +23,10 @@
     "./testing": {
       "types": "./dist/testing/storage-contract.d.ts",
       "default": "./dist/testing/storage-contract.js"
+    },
+    "./rate-limiter-flexible": {
+      "types": "./dist/adapters/rate-limiter-flexible.d.ts",
+      "default": "./dist/adapters/rate-limiter-flexible.js"
     }
   },
   "files": [
