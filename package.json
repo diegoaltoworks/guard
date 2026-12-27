@@ -117,10 +117,11 @@
     "example": "bun run build && bun examples/quickstart.ts",
     "diagrams": "bun tools/diagrams.mjs && bun tools/paths.mjs",
     "diagrams:export": "bun tools/export-diagrams.mjs",
-    "site": "bun tools/site.mjs",
+    "site": "bun tools/site/build.mjs",
     "check:package": "bun tools/check-package.mjs",
     "check:docs": "bun tools/check-docs.mjs",
-    "check": "bun run build && bun run --parallel fmt:check lint typecheck test test:examples test:node check:package check:docs site",
+    "check:samples": "bun tools/docs-samples/check.mjs",
+    "check": "bun run build && bun run --parallel fmt:check lint typecheck test test:examples test:node check:package check:docs check:samples site",
     "prepublishOnly": "bun run check",
     "test:examples": "bun test ./examples"
   },

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Redis:** a storage call that escalates with no steps now does nothing, as with every other store. Before, it wrote a ban with no end. A guard refuses such a strategy, so this only concerns code that calls the storage port itself
+- **`storageContract`:** checks the same, so run it again if you wrote an adapter
+- **Docs:** every code sample is compiled
+
 ## 0.1.1
 
 Safe to run beside 0.1.0: what is kept in storage has not changed.

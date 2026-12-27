@@ -19,6 +19,7 @@ bun run check
 | `bun run test:node`     | Both sets of tests again on Node, which is what the package is for |
 | `bun run check:package` | Installs the package as a user would, and imports all of it        |
 | `bun run check:docs`    | Links, words and punctuation in the docs                           |
+| `bun run check:samples` | Compiles every code sample in the docs                             |
 
 To test Redis yourself:
 
@@ -37,6 +38,7 @@ These need Redis 7 or later installed, or `REDIS_SERVER` set to the path of `red
 
 - **`stress/correctness.test.ts`**: several replicas of an app share one Redis, then a Redis Cluster. Limits, tries, codes and grants must come out exact.
 - **`stress/failure.test.ts`**: Redis hangs, crashes, fills up and fails over. A sensitive action must refuse.
+- **`stress/rules.test.ts`**: Redis judges in Lua, and every other store in TypeScript. The same random calls must get the same answers from both. A failure prints the seed that repeats it.
 - **`stress/load.ts`**: steady load. It fails on errors, broken promises, growing memory, or keys that never expire. It prints speeds, but never judges them, because they depend on the machine. Set `STRESS_SECONDS` and `STRESS_REPLICAS` to change it.
 
 The other databases need Docker:
@@ -55,8 +57,10 @@ CI runs all of them on every change, and a longer load every night.
 
 - **The core has no dependencies and no state.** Anything outside it is a port.
 - **A storage adapter passes `storageContract`.** Add it to `test/adapters.test.ts`, or to `stress/databases.ts` if it needs a server.
+- **The judging rules exist twice**, in `src/adapters/shared/rows/judge.ts` and `src/adapters/redis/scripts.ts`. Change both together.
+- **`detail` is a label.** Decide by `outcome`, or by a field with a type of its own. The linter checks it.
 - **Results stay vague, events stay specific.** Never add a cause to a result, or an identifier to an event.
-- **No `any`, and no type assertions in `src`** outside `src/core/typed.ts`. What comes from outside is `unknown` until it is checked.
+- **No `any`, and no type assertions in `src`** outside `src/shared/typed.ts`. What comes from outside is `unknown` until it is checked.
 - **Everything public takes one object with named fields**, never arguments in order. The linter checks it.
 - **A new rule about types gets a line** in `test/types.test.ts` that must not compile.
 - **A fix comes with a test** that fails without it.
@@ -67,10 +71,11 @@ CI runs all of them on every change, and a longer load every night.
 A change to behaviour carries its docs. `bun run check:docs` checks the links, the anchors, the [glossary](docs/reference/glossary.md) words, plain punctuation and sentence length in each `README.md`.
 
 - **`docs/`** holds the pages everyone should read. **`docs/guides/`** has one job for each page, named for the job. **`docs/reference/`** is for looking things up.
+- **A code sample compiles as it is.** Names it takes from around it, such as `saveEmail`, are declared in `tools/docs-samples/names.d.ts`.
 - **Say the important thing first**, in plain English. Put detail in the reference, and link to it.
 - **Use plain Markdown images.** GitHub's apps can't load the ones inside `<picture>`.
 
-The docs site is built from these same pages by `bun run site`, into `_site`. A push to `main` publishes it to GitHub Pages. Add a new page to the list in `tools/site.mjs`.
+The docs site is built from these same pages by `bun run site`, into `_site`. A push to `main` publishes it to GitHub Pages. Add a new page to the list in `tools/site/pages.mjs`.
 
 Diagrams are drawn by `tools/diagrams.mjs`, and the numbered flows come from `tools/flows.mjs`. Code samples in the docs use the same step numbers, so change both together. Edit the file, then run `bun run diagrams`. `bun run diagrams:export` then refreshes the copies in `assets/diagrams/svg` and `png`, for slides. It needs Chrome.
 

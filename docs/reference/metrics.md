@@ -18,7 +18,10 @@ createGuard({
   },
 });
 
-guard.request({ intent: { resource: 'order', action: 'lookup' /* ... */ }, signals });
+await guard.request({
+  intent: { resource: 'order', subject: 'A-1001', action: 'lookup' },
+  signals,
+});
 ```
 
 If any of them throws, the guard's decision is unaffected.

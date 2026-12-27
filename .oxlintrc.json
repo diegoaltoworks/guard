@@ -369,6 +369,12 @@
       "rules": {
         "no-restricted-syntax": "off"
       }
+    },
+    {
+      "files": ["tools/docs-samples/names.d.ts"],
+      "rules": {
+        "typescript/consistent-type-imports": "off"
+      }
     }
   ]
 }

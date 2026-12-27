@@ -4,6 +4,17 @@ Rules can depend on what is asked and who is asking, such as a stricter limit fo
 
 ## Change one field
 
+Declare the actions first, so that TypeScript knows what each one's metadata holds. See [types](../reference/types.md).
+
+```ts
+declare module '@diegoaltoworks/guard' {
+  interface Actions {
+    withdraw: { resource: 'account'; metadata: { amount: number } };
+    cancel: { resource: 'order' };
+  }
+}
+```
+
 ```ts
 strategies: {
   withdraw: {
@@ -15,8 +26,6 @@ strategies: {
   },
 }
 ```
-
-`intent.metadata.amount` is a number here because the action was [declared](../reference/types.md).
 
 ## Choose the whole strategy
 

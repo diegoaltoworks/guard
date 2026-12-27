@@ -31,6 +31,7 @@ jobs:
       - run: bun run test:examples
       - run: bun run check:package
       - run: bun run check:docs
+      - run: bun run check:samples
       - run: bun run site
   # The package runs on Node, so every version it supports runs the tests.
   node:
