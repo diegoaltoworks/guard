@@ -6,9 +6,7 @@
     "types": ["node"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "declaration": true,
-    "rootDir": "src",
-    "outDir": "dist",
+    "rootDir": ".",
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "noImplicitReturns": true,
@@ -20,7 +18,9 @@
     "isolatedModules": true,
     "erasableSyntaxOnly": true,
     "allowUnreachableCode": false,
-    "allowUnusedLabels": false
+    "allowUnusedLabels": false,
+    "noEmit": true
   },
-  "include": ["src"]
+  "include": ["src", "test", "stress"],
+  "exclude": ["test/registry"]
 }

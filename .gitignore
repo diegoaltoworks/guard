@@ -1,6 +1,4 @@
 node_modules
 dist
-.test-build
-.stress-build
-.examples-build
+.node-build
 _site

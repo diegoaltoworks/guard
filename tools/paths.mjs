@@ -1,4 +1,4 @@
-/** Draws the whole map, then once more for each path. Run: npm run diagrams */
+/** Draws the whole map, then once more for each path. Run: bun run diagrams */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { calls, groups, paths } from './map.mjs';
 
@@ -32,7 +32,6 @@ const place = { request: [40, 0], respond: [716, 0], redeem: [716, 0], report: [
 // Work out where everything goes, once.
 const nodes = {};
 let bottom = 0;
-let action;
 function column(name, y) {
   const [x] = place[name];
   nodes[name] = { x, y, w: BOX, h: 44, head: true };
@@ -247,7 +246,7 @@ writeFileSync(
 
 One map holds every check and every result. Each picture below is the same map, with one path lit up.
 
-Every path is run against the real guard by [a test](../../test/paths.test.ts), which also fails if any result on the map has no picture. The pictures are drawn from [\`tools/map.mjs\`](../../tools/map.mjs). Change that, then run \`npm run diagrams\`.
+Every path is run against the real guard by [a test](../../test/paths.test.ts), which also fails if any result on the map has no picture. The pictures are drawn from [\`tools/map.mjs\`](../../tools/map.mjs). Change that, then run \`bun run diagrams\`.
 
 ![The whole map](../../assets/paths/00-whole-map.svg)
 

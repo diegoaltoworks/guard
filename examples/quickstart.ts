@@ -1,4 +1,4 @@
-/** Runs with no services: npm run example */
+/** Runs with no services: bun run example */
 import { createGuard } from '@diegoaltoworks/guard';
 import type { Intent } from '@diegoaltoworks/guard';
 import { memoryStorage } from '@diegoaltoworks/guard/memory';

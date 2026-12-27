@@ -15,12 +15,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: bun install --frozen-lockfile
       - run: sudo apt-get update && sudo apt-get install -y redis-server
-      - run: npm run stress:load
+      - run: bun run stress:load
         env:
           STRESS_SECONDS: ${{ inputs.seconds || '600' }}

@@ -1,6 +1,6 @@
 /**
  * Makes assets/diagrams/svg and assets/diagrams/png: every drawing, light, in one place, for
- * slides and documents. Run `npm run diagrams` first. Needs Chrome: set CHROME if it is not found.
+ * slides and documents. Run `bun run diagrams` first. Needs Chrome: set CHROME if it is not found.
  */
 import { execFile } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';

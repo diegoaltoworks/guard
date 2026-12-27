@@ -1,21 +1,36 @@
 # Contributing
 
+You need [Bun](https://bun.com) and Node. Bun installs, tests, lints, formats and checks types, so there is little else to install. `tsc` builds the package.
+
 ```sh
-npm install
-npm run check
+bun install
+bun run check
 ```
 
-`npm run check` runs the linter, the tests, the examples, the type tests, the package check and the docs check. The examples have tests too, run by `npm run check:examples`. CI runs the same, with Redis. To test Redis yourself:
+`bun run check` builds the package, then runs everything below at once. CI runs the same, with Redis. To run one part, run `bun run build` first.
+
+| Command                 | What it does                                                       |
+| ----------------------- | ------------------------------------------------------------------ |
+| `bun run fmt`           | Formats every file. `fmt:check` only looks                         |
+| `bun run lint`          | The linter, with the rules that need types                         |
+| `bun run typecheck`     | The types, and what must not compile                               |
+| `bun run test`          | The tests, on Bun                                                  |
+| `bun run test:examples` | The tests of the examples, against the built package               |
+| `bun run test:node`     | Both sets of tests again on Node, which is what the package is for |
+| `bun run check:package` | Installs the package as a user would, and imports all of it        |
+| `bun run check:docs`    | Links, words and punctuation in the docs                           |
+
+To test Redis yourself:
 
 ```sh
-REDIS_URL=redis://127.0.0.1:6379 npm test
+REDIS_URL=redis://127.0.0.1:6379 bun run test
 ```
 
 ## Stress tests
 
 ```sh
-npm run stress
-npm run stress:load
+bun run stress
+bun run stress:load
 ```
 
 These need Redis 7 or later installed, or `REDIS_SERVER` set to the path of `redis-server`. They start servers of their own on free ports and never touch yours.
@@ -28,7 +43,7 @@ The other databases need Docker:
 
 ```sh
 docker compose -f stress/compose.yml up --detach --wait
-npm run stress:databases
+bun run stress:databases
 docker compose -f stress/compose.yml down
 ```
 
@@ -49,15 +64,15 @@ CI runs all of them on every change, and a longer load every night.
 
 ## Docs
 
-A change to behaviour carries its docs. `npm run check:docs` checks the links, the anchors, the [glossary](docs/reference/glossary.md) words, plain punctuation and sentence length in each `README.md`.
+A change to behaviour carries its docs. `bun run check:docs` checks the links, the anchors, the [glossary](docs/reference/glossary.md) words, plain punctuation and sentence length in each `README.md`.
 
 - **`docs/`** holds the pages everyone should read. **`docs/guides/`** has one job for each page, named for the job. **`docs/reference/`** is for looking things up.
 - **Say the important thing first**, in plain English. Put detail in the reference, and link to it.
 - **Use plain Markdown images.** GitHub's apps can't load the ones inside `<picture>`.
 
-The docs site is built from these same pages by `npm run site`, into `_site`. A push to `main` publishes it to GitHub Pages. Add a new page to the list in `tools/site.mjs`.
+The docs site is built from these same pages by `bun run site`, into `_site`. A push to `main` publishes it to GitHub Pages. Add a new page to the list in `tools/site.mjs`.
 
-Diagrams are drawn by `tools/diagrams.mjs`, and the numbered flows come from `tools/flows.mjs`. Code samples in the docs use the same step numbers, so change both together. Edit the file, then run `npm run diagrams`. `npm run diagrams:export` then refreshes the copies in `assets/diagrams/svg` and `png`, for slides. It needs Chrome.
+Diagrams are drawn by `tools/diagrams.mjs`, and the numbered flows come from `tools/flows.mjs`. Code samples in the docs use the same step numbers, so change both together. Edit the file, then run `bun run diagrams`. `bun run diagrams:export` then refreshes the copies in `assets/diagrams/svg` and `png`, for slides. It needs Chrome.
 
 ## Releasing
 

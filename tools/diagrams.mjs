@@ -1,4 +1,4 @@
-/** Draws assets/diagrams/*.svg, light and dark. Run: npm run diagrams */
+/** Draws assets/diagrams/*.svg, light and dark. Run: bun run diagrams */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { flows } from './flows.mjs';
 

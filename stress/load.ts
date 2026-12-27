@@ -2,7 +2,7 @@
  * Steady load for a while, then a look at what it left behind. The speeds depend on the machine,
  * so they are printed and never judged. Errors, broken promises and leaks fail the run.
  *
- *   STRESS_SECONDS=600 npm run stress:load
+ *   STRESS_SECONDS=600 bun run stress:load
  */
 import { person, startFleet, times } from './fleet.js';
 import { RIGHT } from './replica.js';

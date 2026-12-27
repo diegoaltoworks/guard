@@ -12,7 +12,7 @@ A strategy, a limit and a result are each a union of the shapes that make sense,
 
 ## Consequences
 
-- The compiler settings are the strictest that TypeScript has, and `npm run lint` keeps `any` and assertions out.
+- The compiler settings are the strictest that TypeScript has, and `bun run lint` keeps `any` and assertions out.
 - `test/types.test.ts` and `test/registry` hold what must not compile. If a mistake starts to compile, the build fails.
 - A flag that carries an extra field is refused.
 - A list of limits kept in a variable needs `as const`, or the type `Limits`.

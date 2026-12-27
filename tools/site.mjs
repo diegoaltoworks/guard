@@ -1,6 +1,6 @@
 /**
  * Builds the docs site into _site: one page, its diagrams, its fonts and its icons.
- * Run: npm run site. GitHub Pages runs it for you: see .github/workflows/pages.yml.
+ * Run: bun run site. GitHub Pages runs it for you: see .github/workflows/pages.yml.
  */
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';

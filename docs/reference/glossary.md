@@ -1,6 +1,6 @@
 # Glossary
 
-Each term names one thing. The words after _Avoid_ would blur it, and `npm run check:docs` flags them in prose.
+Each term names one thing. The words after _Avoid_ would blur it, and `bun run check:docs` flags them in prose.
 
 ## Who and what
 

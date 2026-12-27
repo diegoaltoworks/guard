@@ -1,4 +1,4 @@
-/** Both services over HTTP, with one guard that uses the two of them. Run: npm run check:examples */
+/** Both services over HTTP, with one guard that uses the two of them. Run: bun run test:examples */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { RequestListener } from 'node:http';

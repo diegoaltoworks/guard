@@ -37,7 +37,6 @@ function world() {
     checkerDown: false,
   };
   const real = memoryStorage({ now: () => clock });
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- the memory adapter does not use `this`
   const storage = new Proxy(real, {
     get: (t, k) =>
       w.down

@@ -1,4 +1,4 @@
-/** Installs the package as a user would, and imports everything it offers. Run: npm run check:package */
+/** Installs the package as a user would, and imports everything it offers. Run: bun run check:package */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

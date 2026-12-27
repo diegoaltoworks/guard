@@ -1,4 +1,4 @@
-/** Each challenge, through a real guard. Run: npm run check:examples */
+/** Each challenge, through a real guard. Run: bun run test:examples */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, it } from 'node:test';

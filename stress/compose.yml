@@ -1,4 +1,4 @@
-# The databases for `npm run stress:databases`. They keep nothing, and listen on this machine only.
+# The databases for `bun run stress:databases`. They keep nothing, and listen on this machine only.
 name: guard-stress
 services:
   postgres:

@@ -1,16 +1,8 @@
-/** Keeps the docs honest. Run: npm run check:docs */
+/** Keeps the docs honest. Run: bun run check:docs */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 
-const skip = new Set([
-  'node_modules',
-  'dist',
-  '.test-build',
-  '.stress-build',
-  '.examples-build',
-  '.git',
-  '_site',
-]);
+const skip = new Set(['node_modules', 'dist', '.node-build', '.git', '_site']);
 const walk = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     skip.has(e.name)

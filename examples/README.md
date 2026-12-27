@@ -14,4 +14,4 @@ Each file goes with a guide, and each guide has a drawing with numbered steps. [
 | [order.ts](order.ts)                              | A lookup by order number and postcode                                   | [Lookup](../docs/guides/protect-a-login-or-lookup.md#lookup)                                                                         |
 | [registry.ts](registry.ts)                        | Declaring your own actions, for strict types                            | [Types](../docs/reference/types.md)                                                                                                  |
 
-`npm run example` runs the quickstart. `npm run check:examples` runs the tests.
+`bun run example` runs the quickstart. `bun run test:examples` runs the tests.
