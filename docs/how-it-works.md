@@ -12,11 +12,11 @@ The top row is the caller's path. The bottom row is what storage holds at each p
 
 ## The three calls
 
-| Call | Asks | Allowed means |
-|---|---|---|
-| `request` | May I do this? | You are within the limits, and no challenge is needed |
-| `respond` | Is this answer right? | The challenge was passed. Act, once |
-| `redeem` | Is this grant good? | It is real, unused and for exactly this action. Act, once |
+| Call      | Asks                  | Allowed means                                             |
+| --------- | --------------------- | --------------------------------------------------------- |
+| `request` | May I do this?        | You are within the limits, and no challenge is needed     |
+| `respond` | Is this answer right? | The challenge was passed. Act, once                       |
+| `redeem`  | Is this grant good?   | It is real, unused and for exactly this action. Act, once |
 
 When `request` or `respond` allows it, you can act. A right answer is accepted once, so a repeat is refused.
 
@@ -42,9 +42,14 @@ A single endpoint does everything, and serves both of the client's calls.
 ![The client sends the details. The server calls request, and a code is sent. The client sends the code, the server calls respond, and then acts.](../assets/diagrams/png/overview-oneplace.png)
 
 ```ts
-const result = challenge?.answer !== undefined
-  ? await guard.respond({ intent, signals, challenge: { id: challenge.id, answer: challenge.answer } }) // step 8
-  : await guard.request({ intent, signals, challenge }); // step 2
+const result =
+  challenge?.answer !== undefined
+    ? await guard.respond({
+        intent,
+        signals,
+        challenge: { id: challenge.id, answer: challenge.answer },
+      }) // step 8
+    : await guard.request({ intent, signals, challenge }); // step 2
 if (!result.allowed) return result; // step 5
 
 await saveEmail(newEmail); // step 10
@@ -122,14 +127,14 @@ You send the intent with every call, and guard compares what you are about to do
 
 Guard stores hashes, never the details themselves.
 
-| Stored | Lasts |
-|---|---|
-| Challenge | 5 minutes, or until answered or out of tries |
-| Grant | 10 minutes, or until redeemed |
-| Counts | The limit's window |
-| Wait, block, protection | What you set |
-| Strikes | 24 hours after the last one |
-| Ban | What you set, or until you lift it |
+| Stored                                      | Lasts                                                                 |
+| ------------------------------------------- | --------------------------------------------------------------------- |
+| Challenge                                   | 5 minutes, or until answered or out of tries                          |
+| Grant                                       | 10 minutes, or until redeemed                                         |
+| Counts                                      | The limit's window                                                    |
+| Wait, block, protection                     | What you set                                                          |
+| Strikes                                     | 24 hours after the last one                                           |
+| Ban                                         | What you set, or until you lift it                                    |
 | A device or address that passed a challenge | 90 days, for [its share of codes](escalation.md#codes-are-shared-out) |
 
 You can change most of these in [Configuration](reference/configuration.md).

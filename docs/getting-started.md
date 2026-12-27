@@ -27,7 +27,10 @@ const guard = createGuard({
       limits: [{ per: 'device', max: 5, window: '1h' }],
       challenge: {
         by: memoryChallenge({
-          send: async (message) => { code = message.code; return true; }, // in real life, send an email
+          send: async (message) => {
+            code = message.code;
+            return true;
+          }, // in real life, send an email
         }),
       },
     },
@@ -53,7 +56,11 @@ const { challenge } = await guard.request({ intent, signals });
 
 // The second call, with the code
 console.log(await guard.respond({ intent, signals, challenge: { ...challenge, answer: 'wrong' } }));
-const answered = await guard.respond({ intent, signals, challenge: { ...challenge, answer: code } });
+const answered = await guard.respond({
+  intent,
+  signals,
+  challenge: { ...challenge, answer: code },
+});
 console.log(answered);
 
 // The same code again
@@ -72,11 +79,11 @@ You will see something like this:
 
 Each call returns a result, and `allowed` is always there. When it is `true`, go on. When it is `false`, the rest of the result says what to do next:
 
-| The result has | Do this |
-|---|---|
-| `challenge` | Send it to the client, which asks the user for the code |
-| `retryAfter` | Tell the client to wait that many seconds |
-| Only `allowed` | Stop |
+| The result has | Do this                                                 |
+| -------------- | ------------------------------------------------------- |
+| `challenge`    | Send it to the client, which asks the user for the code |
+| `retryAfter`   | Tell the client to wait that many seconds               |
+| Only `allowed` | Stop                                                    |
 
 Guard doesn't throw to say no, so check every result.
 
@@ -86,10 +93,10 @@ The `grant` is for when [another service performs the action](how-it-works.md#wh
 
 **Choose a store.** Memory works for one process only.
 
-| You run | Use |
-|---|---|
-| Several servers | [Redis](reference/storage.md#redis), or [another shared database](reference/storage.md#other-databases) |
-| One process, or tests | `memoryStorage` |
+| You run               | Use                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------- |
+| Several servers       | [Redis](reference/storage.md#redis), or [another shared database](reference/storage.md#other-databases) |
+| One process, or tests | `memoryStorage`                                                                                         |
 
 **Choose a challenge.** If you are unsure, use [`localIssuer`](reference/challenges.md#localissuer). You write one function, which finds the owner of the account and sends them the code.
 

@@ -14,12 +14,22 @@ import type { StoragePort } from '../src/index.js';
 
 const secret = 'test-secret-test-secret-test-secret';
 const tokens = { downstream: 'b'.repeat(32), upstream: 'a'.repeat(32), admin: 'z'.repeat(32) };
-const change = { resource: 'account', subject: 'A', action: 'change', metadata: { to: 'new' } } as const;
+const change = {
+  resource: 'account',
+  subject: 'A',
+  action: 'change',
+  metadata: { to: 'new' },
+} as const;
 const look = { resource: 'order', subject: '7', action: 'look' } as const;
 const signals = { ip: '1' };
 
 const open: Server[] = [];
-afterEach(() => { for (const s of open.splice(0)) { s.closeAllConnections(); s.close(); } });
+afterEach(() => {
+  for (const s of open.splice(0)) {
+    s.closeAllConnections();
+    s.close();
+  }
+});
 async function listen(listener: RequestListener) {
   const server = createServer(listener);
   open.push(server);
@@ -28,21 +38,41 @@ async function listen(listener: RequestListener) {
 }
 
 const apps: readonly AppWithTokens[] = [
-  { name: 'downstream', tokens: [tokens.downstream], can: { change: ['request', 'respond'], look: ['request', 'reportFailure'] } },
+  {
+    name: 'downstream',
+    tokens: [tokens.downstream],
+    can: { change: ['request', 'respond'], look: ['request', 'reportFailure'] },
+  },
   { name: 'upstream', tokens: [tokens.upstream, 'n'.repeat(32)], can: { change: ['redeem'] } },
-  { name: 'admin', tokens: [tokens.admin], can: { change: ['request', 'respond', 'redeem'], look: ['request', 'respond', 'redeem', 'reportFailure'] }, admin: true },
+  {
+    name: 'admin',
+    tokens: [tokens.admin],
+    can: {
+      change: ['request', 'respond', 'redeem'],
+      look: ['request', 'respond', 'redeem', 'reportFailure'],
+    },
+    admin: true,
+  },
 ];
 
 function localGuard(storage: StoragePort = memoryStorage()) {
   const sent: string[] = [];
   const by = localIssuer({ secret, send: async ({ code }) => sent.push(code) > 0 });
   const guard = createGuard({
-    storage, secret,
+    storage,
+    secret,
     strategies: {
-      change: { level: 'sensitive', limits: [{ per: 'ip', max: 50, window: '1m' }], challenge: { by } },
+      change: {
+        level: 'sensitive',
+        limits: [{ per: 'ip', max: 50, window: '1m' }],
+        challenge: { by },
+      },
       look: {
         level: 'open',
-        limits: [{ per: 'ip', max: 2, window: '1m' }, { per: 'subject', count: 'failures', max: 2, window: '1m', onHit: 'protect' }],
+        limits: [
+          { per: 'ip', max: 2, window: '1m' },
+          { per: 'subject', count: 'failures', max: 2, window: '1m', onHit: 'protect' },
+        ],
         challenge: { by },
       },
     },
@@ -53,7 +83,9 @@ function localGuard(storage: StoragePort = memoryStorage()) {
 async function setup(storage?: StoragePort) {
   const { guard, sent } = localGuard(storage);
   const problems: ServiceProblem[] = [];
-  const url = await listen(guardService({ guard, appOf: appsByToken({ apps }), onProblem: (p) => void problems.push(p) }));
+  const url = await listen(
+    guardService({ guard, appOf: appsByToken({ apps }), onProblem: (p) => void problems.push(p) }),
+  );
   const as = (name: keyof typeof tokens, more: Partial<RemoteGuardOptions> = {}) =>
     remoteGuard({ url, headers: () => ({ authorization: `Bearer ${tokens[name]}` }), ...more });
   const post = (path: string, body: string, token = tokens.admin) =>
@@ -67,8 +99,19 @@ describe('a guard in its own service', () => {
     const [downstream, upstream] = [t.as('downstream'), t.as('upstream')];
     const { challenge } = await downstream.request({ intent: change, signals });
     assert.ok(challenge);
-    assert.deepEqual(await downstream.respond({ intent: change, signals, challenge: { ...challenge, answer: 'no' } }), { allowed: false, challenge });
-    const { allowed, grant } = await downstream.respond({ intent: change, signals, challenge: { ...challenge, answer: t.sent[0]! } });
+    assert.deepEqual(
+      await downstream.respond({
+        intent: change,
+        signals,
+        challenge: { ...challenge, answer: 'no' },
+      }),
+      { allowed: false, challenge },
+    );
+    const { allowed, grant } = await downstream.respond({
+      intent: change,
+      signals,
+      challenge: { ...challenge, answer: t.sent[0]! },
+    });
     assert.ok(allowed && grant);
     const other = { ...change, metadata: { to: 'other' } };
     assert.deepEqual(await upstream.redeem({ intent: other, signals, grant }), { allowed: false });
@@ -83,8 +126,16 @@ describe('a guard in its own service', () => {
     seen.push(first.allowed, Object.keys(first));
     const challenge = { ...first.challenge!, answer: sent[0]! };
     const { grant, ...answered } = await guard.respond({ intent: change, signals, challenge });
-    seen.push(answered, await guard.request({ intent: change, signals, grant }).then((r) => r.grant?.id === grant?.id));
-    seen.push(await guard.redeem({ intent: change, signals, grant }), await guard.redeem({ intent: change, signals, grant }));
+    seen.push(
+      answered,
+      await guard
+        .request({ intent: change, signals, grant })
+        .then((r) => r.grant?.id === grant?.id),
+    );
+    seen.push(
+      await guard.redeem({ intent: change, signals, grant }),
+      await guard.redeem({ intent: change, signals, grant }),
+    );
     for (let i = 0; i < 3; i++) seen.push((await guard.request({ intent: look, signals })).allowed);
     seen.push(typeof (await guard.request({ intent: look, signals })).retryAfter);
     seen.push(await guard.request({ intent: look })); // a signal is missing
@@ -99,9 +150,19 @@ describe('a guard in its own service', () => {
     await guard.unblock({ signal: 'ip', value: '5' });
     seen.push(Object.keys(await guard.request({ intent: change, signals: { ip: '5' } })));
     for (const wrong of [
-      { intent: { ...change, metadata: { at: new Date() } } }, { intent: { ...change, metadata: { gone: undefined } } },
-      { intent: { ...change, subject: '' } }, { intent: { ...change, extra: 1 } }, { intent: change, signals: { subject: 'x' } }, { intent: change, signals: null },
-    ]) seen.push(await guard.request(wrong as never).then(() => 'answered', () => 'threw'));
+      { intent: { ...change, metadata: { at: new Date() } } },
+      { intent: { ...change, metadata: { gone: undefined } } },
+      { intent: { ...change, subject: '' } },
+      { intent: { ...change, extra: 1 } },
+      { intent: change, signals: { subject: 'x' } },
+      { intent: change, signals: null },
+    ])
+      seen.push(
+        await guard.request(wrong as never).then(
+          () => 'answered',
+          () => 'threw',
+        ),
+      );
     return seen;
   }
   it('gives the same results as a guard in the app', async () => {
@@ -110,8 +171,23 @@ describe('a guard in its own service', () => {
     const expected = await script(here.guard, here.sent);
     const [no, challenge] = [{ allowed: false }, ['allowed', 'challenge']];
     assert.deepEqual(expected, [
-      false, challenge, { allowed: true }, true, { allowed: true }, no, true, true, false, 'number', no,
-      challenge, no, challenge, 'number', challenge, ...Array.from({ length: 6 }, () => 'threw'),
+      false,
+      challenge,
+      { allowed: true },
+      true,
+      { allowed: true },
+      no,
+      true,
+      true,
+      false,
+      'number',
+      no,
+      challenge,
+      no,
+      challenge,
+      'number',
+      challenge,
+      ...Array.from({ length: 6 }, () => 'threw'),
     ]);
     assert.deepEqual(await script(there.as('admin'), there.sent), expected);
   });
@@ -120,8 +196,14 @@ describe('a guard in its own service', () => {
     const storage = memoryStorage();
     const [one, two] = [await setup(storage), await setup(storage)];
     const { challenge } = await one.as('downstream').request({ intent: change, signals });
-    const { grant } = await two.as('downstream').respond({ intent: change, signals, challenge: { ...challenge!, answer: one.sent[0]! } });
-    const results = await Promise.all(Array.from({ length: 40 }, (_, i) => (i % 2 ? one : two).as('upstream').redeem({ intent: change, signals, grant })));
+    const { grant } = await two
+      .as('downstream')
+      .respond({ intent: change, signals, challenge: { ...challenge!, answer: one.sent[0]! } });
+    const results = await Promise.all(
+      Array.from({ length: 40 }, (_, i) =>
+        (i % 2 ? one : two).as('upstream').redeem({ intent: change, signals, grant }),
+      ),
+    );
     assert.equal(results.filter((r) => r.allowed).length, 1);
   });
 });
@@ -135,58 +217,114 @@ describe('who may call the service', () => {
     await assert.rejects(t.as('upstream').request({ intent: look, signals }), status);
     await assert.rejects(t.as('downstream').ban({ signal: 'ip', value: '1' }), status);
     for (const action of ['constructor', '__proto__', 'missing']) {
-      await assert.rejects(t.as('downstream').request({ intent: { ...change, action }, signals }), status);
+      await assert.rejects(
+        t.as('downstream').request({ intent: { ...change, action }, signals }),
+        status,
+      );
     }
     await assert.rejects(t.as('upstream').request({ intent: look, signals }), HttpError);
     assert.equal(t.sent.length, 0);
-    assert.deepEqual(t.problems[0], { status: 403, call: 'redeem', app: 'downstream', error: undefined });
+    assert.deepEqual(t.problems[0], {
+      status: 403,
+      call: 'redeem',
+      app: 'downstream',
+      error: undefined,
+    });
   });
 
   it('refuses an app it does not know', async () => {
     const t = await setup();
-    for (const headers of [{}, { authorization: 'Bearer nope' }, { authorization: `Basic ${tokens.downstream}` }]) {
-      await assert.rejects(remoteGuard({ url: t.url, headers: () => headers as Record<string, string>, allowWhenDown: ['look'] }).request({ intent: look, signals }), { status: 401 });
+    for (const headers of [
+      {},
+      { authorization: 'Bearer nope' },
+      { authorization: `Basic ${tokens.downstream}` },
+    ]) {
+      await assert.rejects(
+        remoteGuard({
+          url: t.url,
+          headers: () => headers as Record<string, string>,
+          allowWhenDown: ['look'],
+        }).request({ intent: look, signals }),
+        { status: 401 },
+      );
     }
   });
 
   it('takes an old and a new token, and refuses weak or shared ones', async () => {
     const t = await setup();
-    assert.equal((await t.post('/v1/redeem', JSON.stringify({ intent: change, signals }), 'n'.repeat(32))).status, 200);
+    assert.equal(
+      (await t.post('/v1/redeem', JSON.stringify({ intent: change, signals }), 'n'.repeat(32)))
+        .status,
+      200,
+    );
     const app = { name: 'x', can: {} };
     assert.throws(() => appsByToken({ apps: [{ ...app, tokens: [] }] }), /no token/);
     assert.throws(() => appsByToken({ apps: [{ ...app, tokens: ['short'] }] }), /32 characters/);
-    assert.throws(() => appsByToken({ apps: [{ ...app, tokens: [process.env.NOT_SET!] }] }), /32 characters/);
-    assert.throws(() => appsByToken({ apps: [{ ...app, tokens: [tokens.downstream] }, { ...app, tokens: [tokens.downstream] }] }), /already in use/);
+    assert.throws(
+      () => appsByToken({ apps: [{ ...app, tokens: [process.env.NOT_SET!] }] }),
+      /32 characters/,
+    );
+    assert.throws(
+      () =>
+        appsByToken({
+          apps: [
+            { ...app, tokens: [tokens.downstream] },
+            { ...app, tokens: [tokens.downstream] },
+          ],
+        }),
+      /already in use/,
+    );
   });
 
   it('answers a malformed call with a status, and nothing about why', async () => {
     const t = await setup();
     const good = JSON.stringify({ intent: change, signals });
     for (const [path, body, status] of [
-      ['/v1/request', '{', 400], ['/v1/request', '[]', 400], ['/v1/request', '{}', 400], ['/v1/request', '{"intent":{"action":"change"}}', 400],
-      ['/v1/request', '{"intent":{"resource":"order","subject":{"id":7},"action":"look"},"signals":{"ip":"1"}}', 400],
-      ['/v1/ban', '{"signal":"ip","value":"1","duration":"soon"}', 400], ['/v1/block', '{"signal":"ip","value":"1"}', 400],
-      ['/v1/ban', '{"signal":"ip"}', 400], ['/v1/ban', '{"signal":"ip","value":"1","duration":null}', 400],
-      ['/v1/run', good, 404], ['/v2/request', good, 404], ['/v1/constructor', good, 404], ['/v1/request', `"${'x'.repeat(70_000)}"`, 413],
+      ['/v1/request', '{', 400],
+      ['/v1/request', '[]', 400],
+      ['/v1/request', '{}', 400],
+      ['/v1/request', '{"intent":{"action":"change"}}', 400],
+      [
+        '/v1/request',
+        '{"intent":{"resource":"order","subject":{"id":7},"action":"look"},"signals":{"ip":"1"}}',
+        400,
+      ],
+      ['/v1/ban', '{"signal":"ip","value":"1","duration":"soon"}', 400],
+      ['/v1/block', '{"signal":"ip","value":"1"}', 400],
+      ['/v1/ban', '{"signal":"ip"}', 400],
+      ['/v1/ban', '{"signal":"ip","value":"1","duration":null}', 400],
+      ['/v1/run', good, 404],
+      ['/v2/request', good, 404],
+      ['/v1/constructor', good, 404],
+      ['/v1/request', `"${'x'.repeat(70_000)}"`, 413],
     ] as const) {
       const reply = await t.post(path, body);
       assert.deepEqual([path, reply.status, await reply.text()], [path, status, '{}']);
     }
     assert.equal((await fetch(`${t.url}/v1/request`)).status, 404);
-    assert.equal((await t.post('/internal/v1/request', good)).status, 200, 'it can sit under a path');
+    assert.equal(
+      (await t.post('/internal/v1/request', good)).status,
+      200,
+      'it can sit under a path',
+    );
   });
 });
 
 describe('when the guard service is down', () => {
   const args = { intent: change, signals };
   const everything = async (guard: RemoteGuard) => [
-    await guard.request(args), await guard.respond({ ...args, challenge: { id: 'x', answer: '1' } }), await guard.redeem(args),
+    await guard.request(args),
+    await guard.respond({ ...args, challenge: { id: 'x', answer: '1' } }),
+    await guard.redeem(args),
   ];
   const no = { allowed: false };
 
   it('refuses, and says why only to onError', async () => {
     const errors: string[] = [];
-    const guard = remoteGuard({ url: 'http://127.0.0.1:1', onError: ({ call }) => void errors.push(call) });
+    const guard = remoteGuard({
+      url: 'http://127.0.0.1:1',
+      onError: ({ call }) => void errors.push(call),
+    });
     assert.deepEqual(await everything(guard), [no, no, no]);
     await guard.reportFailure({ intent: look, signals });
     assert.deepEqual(errors, ['request', 'respond', 'redeem', 'reportFailure']);
@@ -194,13 +332,33 @@ describe('when the guard service is down', () => {
   });
 
   it('gives the same answer when onError fails', async () => {
-    const thrown = remoteGuard({ url: 'http://127.0.0.1:1', onError: () => { throw new Error('the logger is down'); } });
-    const rejected = remoteGuard({ url: 'http://127.0.0.1:1', onError: async () => { throw new Error('the logger is down'); } });
-    assert.deepEqual([await everything(thrown), await everything(rejected)], [[no, no, no], [no, no, no]]);
+    const thrown = remoteGuard({
+      url: 'http://127.0.0.1:1',
+      onError: () => {
+        throw new Error('the logger is down');
+      },
+    });
+    const rejected = remoteGuard({
+      url: 'http://127.0.0.1:1',
+      onError: async () => {
+        throw new Error('the logger is down');
+      },
+    });
+    assert.deepEqual(
+      [await everything(thrown), await everything(rejected)],
+      [
+        [no, no, no],
+        [no, no, no],
+      ],
+    );
   });
 
   it('stops waiting for the headers too', { timeout: 5_000 }, async (t) => {
-    const guard = remoteGuard({ url: 'http://127.0.0.1:1', timeoutMs: 50, headers: () => new Promise(() => undefined) });
+    const guard = remoteGuard({
+      url: 'http://127.0.0.1:1',
+      timeoutMs: 50,
+      headers: () => new Promise(() => undefined),
+    });
     // Its own timer does not keep the process alive.
     const alive = setInterval(() => undefined, 1_000);
     t.after(() => clearInterval(alive));
@@ -216,20 +374,39 @@ describe('when the guard service is down', () => {
 
   it('never takes a strange reply for a yes', async () => {
     for (const [status, body] of [
-      [200, ''], [200, '{}'], [200, 'true'], [200, '[]'], [200, '{"allowed":"true"}'], [200, '{"allowed":1}'], [204, ''], [500, '{"allowed":true}'],
-      [503, '{"allowed":true}'], [429, '{"allowed":true}'], [302, '{"allowed":true}'],
+      [200, ''],
+      [200, '{}'],
+      [200, 'true'],
+      [200, '[]'],
+      [200, '{"allowed":"true"}'],
+      [200, '{"allowed":1}'],
+      [204, ''],
+      [500, '{"allowed":true}'],
+      [503, '{"allowed":true}'],
+      [429, '{"allowed":true}'],
+      [302, '{"allowed":true}'],
     ] as const) {
-      const url = await listen((_, res) => void res.writeHead(status, { location: '/elsewhere' }).end(status === 204 ? undefined : body));
+      const url = await listen(
+        (_, res) =>
+          void res
+            .writeHead(status, { location: '/elsewhere' })
+            .end(status === 204 ? undefined : body),
+      );
       assert.deepEqual(await everything(remoteGuard({ url })), [no, no, no], `${status} ${body}`);
     }
   });
 
   it('sends a call once, even if the reply is lost or late', async () => {
     let calls = 0;
-    const lost = await listen((req) => { calls++; req.socket.destroy(); });
+    const lost = await listen((req) => {
+      calls++;
+      req.socket.destroy();
+    });
     assert.deepEqual(await remoteGuard({ url: lost }).redeem(args), no);
     assert.equal(calls, 1);
-    const late = await listen(() => { calls++; });
+    const late = await listen(() => {
+      calls++;
+    });
     assert.deepEqual(await remoteGuard({ url: late, timeoutMs: 50 }).redeem(args), no);
     assert.equal(calls, 2);
   });

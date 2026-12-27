@@ -2,13 +2,13 @@
 
 A challenge asks the caller to prove they own the account. You supply the sending, and the guard handles the time limit, the tries and single use.
 
-| The code is made and checked | It is kept | Use |
-|---|---|---|
-| Locally | Nowhere: it is worked out from your secret | [`localIssuer`](#localissuer) |
-| Locally | In your database | [`storedCode`](#storedcode) |
-| Locally | In memory, for one process or tests | [`memoryChallenge`](#memorychallenge) |
-| Remotely | Wherever the remote service likes | [`remoteIssuer`](#remoteissuer) |
-| Some other way, such as an authenticator app | | [Write a challenge](../guides/write-a-challenge.md) |
+| The code is made and checked                 | It is kept                                 | Use                                                 |
+| -------------------------------------------- | ------------------------------------------ | --------------------------------------------------- |
+| Locally                                      | Nowhere: it is worked out from your secret | [`localIssuer`](#localissuer)                       |
+| Locally                                      | In your database                           | [`storedCode`](#storedcode)                         |
+| Locally                                      | In memory, for one process or tests        | [`memoryChallenge`](#memorychallenge)               |
+| Remotely                                     | Wherever the remote service likes          | [`remoteIssuer`](#remoteissuer)                     |
+| Some other way, such as an authenticator app |                                            | [Write a challenge](../guides/write-a-challenge.md) |
 
 ## localIssuer
 
@@ -32,9 +32,11 @@ Keeps a keyed hash of each code in your database. Clear out old rows on a schedu
 
 ```ts
 storedCode({
-  secret, send,
+  secret,
+  send,
   store: {
-    save: ({ id, codeHash, expiresAt }) => db.insert('challenge_codes', { id, codeHash, expiresAt }),
+    save: ({ id, codeHash, expiresAt }) =>
+      db.insert('challenge_codes', { id, codeHash, expiresAt }),
     find: ({ id }) => db.findById('challenge_codes', id),
     remove: ({ id }) => db.delete('challenge_codes', id),
   },
@@ -49,7 +51,9 @@ The same, with the codes in this process. For tests, or an app that runs as one 
 const guard = createGuard({
   storage: memoryStorage(),
   secret,
-  strategies: { changeEmail: { level: 'sensitive', limits, challenge: { by: memoryChallenge({ send }) } } },
+  strategies: {
+    changeEmail: { level: 'sensitive', limits, challenge: { by: memoryChallenge({ send }) } },
+  },
 });
 ```
 
@@ -68,10 +72,10 @@ remoteIssuer({
 
 The address must be HTTPS, except on localhost. For a network that encrypts traffic itself, such as a service mesh, set `allowHttp: true`.
 
-| Call | The remote service replies |
-|---|---|
-| `POST {url}/issue` | `{ "sent": true }`, or `{ "sent": false }` if there is nobody to ask |
-| `POST {url}/verify` | `{ "verified": true }` or `{ "verified": false }` |
+| Call                | The remote service replies                                           |
+| ------------------- | -------------------------------------------------------------------- |
+| `POST {url}/issue`  | `{ "sent": true }`, or `{ "sent": false }` if there is nobody to ask |
+| `POST {url}/verify` | `{ "verified": true }` or `{ "verified": false }`                    |
 
 Errors, timeouts, redirects and any other reply never grant access. It receives `answer` as the thing to check, along with the signals, the subject, the action and the metadata, so it must be one you trust.
 

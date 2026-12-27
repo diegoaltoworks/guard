@@ -14,7 +14,11 @@ export interface FlaggedOptions<A extends ActionName> {
  * Defaults in code, changed by a flag. Each field replaces the default whole: `limits`
  * replaces every limit.
  */
-export function flaggedStrategies<A extends ActionName>({ defaults, read, varies = false }: FlaggedOptions<A>): StrategiesPort<A> {
+export function flaggedStrategies<A extends ActionName>({
+  defaults,
+  read,
+  varies = false,
+}: FlaggedOptions<A>): StrategiesPort<A> {
   return {
     defaults,
     varies,
@@ -40,7 +44,11 @@ export interface OpenFeatureLike {
 }
 
 /** Reads the flag `<prefix>.<action>`. Targets by device, for gradual rollouts, and can also match on resource, client and channel. */
-export function openFeatureStrategies<A extends ActionName>({ defaults, client, prefix = 'guard' }: {
+export function openFeatureStrategies<A extends ActionName>({
+  defaults,
+  client,
+  prefix = 'guard',
+}: {
   readonly defaults: { readonly [K in A]: LiveStrategy<K> };
   readonly client: OpenFeatureLike;
   readonly prefix?: string;
@@ -48,9 +56,17 @@ export function openFeatureStrategies<A extends ActionName>({ defaults, client, 
   return flaggedStrategies({
     defaults,
     varies: true,
-    read: ({ intent: { action, resource }, signals }) => client.getObjectValue(`${prefix}.${action}`, {}, {
-      ...(signals.device && { targetingKey: signals.device }), action, resource,
-      ...(signals.client && { client: signals.client }), ...(signals.channel && { channel: signals.channel }),
-    }),
+    read: ({ intent: { action, resource }, signals }) =>
+      client.getObjectValue(
+        `${prefix}.${action}`,
+        {},
+        {
+          ...(signals.device && { targetingKey: signals.device }),
+          action,
+          resource,
+          ...(signals.client && { client: signals.client }),
+          ...(signals.channel && { channel: signals.channel }),
+        },
+      ),
   });
 }

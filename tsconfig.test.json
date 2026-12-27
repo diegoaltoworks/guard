@@ -5,11 +5,6 @@
     "outDir": ".test-build",
     "declaration": false
   },
-  "include": [
-    "src",
-    "test"
-  ],
-  "exclude": [
-    "test/registry"
-  ]
+  "include": ["src", "test"],
+  "exclude": ["test/registry"]
 }

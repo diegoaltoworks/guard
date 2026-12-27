@@ -2,10 +2,22 @@
 import { describe, it } from 'node:test';
 import { createGuard, METRICS } from '../src/index.js';
 import type {
-  AdminEvent, Intent, GuardEvent, GuardOptions, Limit, Limits, LiveStrategy, MetricsPort, Plain, Result, StoragePort, Strategy,
+  AdminEvent,
+  Intent,
+  GuardEvent,
+  GuardOptions,
+  Limit,
+  Limits,
+  LiveStrategy,
+  MetricsPort,
+  Plain,
+  Result,
+  StoragePort,
+  Strategy,
 } from '../src/index.js';
 
-type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+type Same<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const sure = <_A extends true, _B extends true = true>() => undefined;
 
 const limits: Limits = [{ per: 'ip', max: 1, window: '1m' }];
@@ -17,9 +29,18 @@ declare const metrics: MetricsPort;
 const never = (..._: readonly unknown[]) => undefined;
 
 export function results() {
-  if (result.allowed) { sure<Same<typeof result.challenge, undefined>>(); sure<Same<typeof result.retryAfter, undefined>>(); }
-  if (result.challenge) { sure<Same<typeof result.challenge.id, string>>(); sure<Same<typeof result.allowed, false>>(); }
-  if (result.retryAfter !== undefined) { sure<Same<typeof result.retryAfter, number>>(); sure<Same<typeof result.challenge, undefined>>(); }
+  if (result.allowed) {
+    sure<Same<typeof result.challenge, undefined>>();
+    sure<Same<typeof result.retryAfter, undefined>>();
+  }
+  if (result.challenge) {
+    sure<Same<typeof result.challenge.id, string>>();
+    sure<Same<typeof result.allowed, false>>();
+  }
+  if (result.retryAfter !== undefined) {
+    sure<Same<typeof result.retryAfter, number>>();
+    sure<Same<typeof result.challenge, undefined>>();
+  }
   // @ts-expect-error only a wait has a time
   const seconds: number = result.retryAfter;
   // @ts-expect-error it is a challenge or a wait, never both
@@ -34,7 +55,20 @@ export function strategies() {
     { level: 'open', limits },
     { level: 'open', limits, onStorageError: 'allowed' },
     { level: 'sensitive', limits, challenge },
-    { level: 'open', limits: [{ per: 'subject', count: 'failures', max: 1, window: '1m', onHit: 'protect', protectFor: '1h' }], challenge },
+    {
+      level: 'open',
+      limits: [
+        {
+          per: 'subject',
+          count: 'failures',
+          max: 1,
+          window: '1m',
+          onHit: 'protect',
+          protectFor: '1h',
+        },
+      ],
+      challenge,
+    },
   ];
   // @ts-expect-error sensitive needs a challenge
   const a: Strategy = { level: 'sensitive', limits };
@@ -67,21 +101,40 @@ export function live() {
   const good: LiveStrategy[] = [
     { level: ({ intent }) => (intent.subject === 'A' ? 'open' : 'sensitive'), limits, challenge },
     { level: 'open', limits: async () => limits },
-    { level: 'open', limits: [{ per: 'ip', max: async () => 1, window: Promise.resolve('1m' as const) }] },
+    {
+      level: 'open',
+      limits: [{ per: 'ip', max: async () => 1, window: Promise.resolve('1m' as const) }],
+    },
   ];
   // @ts-expect-error it may turn out sensitive, so it needs a challenge
-  const a: LiveStrategy = { level: ({ intent }) => (intent.subject === 'A' ? 'open' : 'sensitive'), limits };
+  const a: LiveStrategy = {
+    level: ({ intent }) => (intent.subject === 'A' ? 'open' : 'sensitive'),
+    limits,
+  };
   // @ts-expect-error a plain mistake is still a mistake
   const b: LiveStrategy = { level: 'sensitive', limits, challenge, onStorageError: 'allowed' };
-  // @ts-expect-error max must be a number
-  const c: LiveStrategy = { level: 'open', limits: [{ per: 'ip', max: () => 'five', window: '1m' }] };
-  // @ts-expect-error metadata is unknown JSON until you declare the action
-  const d: LiveStrategy = { level: 'open', limits: [{ per: 'ip', max: ({ intent }) => (intent.metadata?.['amount'] > 5 ? 1 : 2), window: '1m' }] };
+  const c: LiveStrategy = {
+    level: 'open',
+    // @ts-expect-error max must be a number
+    limits: [{ per: 'ip', max: () => 'five', window: '1m' }],
+  };
+  const d: LiveStrategy = {
+    level: 'open',
+    limits: [
+      // @ts-expect-error metadata is unknown JSON until you declare the action
+      { per: 'ip', max: ({ intent }) => (intent.metadata?.['amount'] > 5 ? 1 : 2), window: '1m' },
+    ],
+  };
   never(good, a, b, c, d);
 }
 
 export function intents() {
-  const good: Intent = { resource: 'order', subject: 'A', action: 'x', metadata: { a: [1, { b: null }] } };
+  const good: Intent = {
+    resource: 'order',
+    subject: 'A',
+    action: 'x',
+    metadata: { a: [1, { b: null }] },
+  };
   // @ts-expect-error a Date is not plain JSON
   const a: Intent = { ...good, metadata: { at: new Date() } };
   // @ts-expect-error nor is undefined, which would vanish
@@ -104,10 +157,12 @@ export function guards() {
   void guard.respond({ intent: { ...intent, action: 'change' }, challenge: { id: 'x' } });
   // @ts-expect-error respond needs the id
   void guard.respond({ intent: { ...intent, action: 'change' }, challenge: { answer: 'x' } });
-  void guard.run({ intent: { ...intent, action: 'change' }, act: async () => ({ id: 7 }) }).then((done) => {
-    if (!done.allowed) sure<Same<typeof done.result, undefined>>();
-    else sure<Same<typeof done.result, { id: number }>>();
-  });
+  void guard
+    .run({ intent: { ...intent, action: 'change' }, act: async () => ({ id: 7 }) })
+    .then((done) => {
+      if (!done.allowed) sure<Same<typeof done.result, undefined>>();
+      else sure<Same<typeof done.result, { id: number }>>();
+    });
   // @ts-expect-error run needs an act
   void guard.run({ intent: { ...intent, action: 'change' } });
   // @ts-expect-error an intent is passed by name, not spread

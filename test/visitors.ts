@@ -2,7 +2,7 @@ import type { Asker, Grant, Guard, Intent, Result } from '../src/index.js';
 
 /** What the caller has to do next. `denied` alone would hide which one it was. */
 export const next = (r: Result) =>
-  (r.allowed ? 'allowed' : r.challenge ? 'challenge' : r.retryAfter !== undefined ? 'wait' : 'stop');
+  r.allowed ? 'allowed' : r.challenge ? 'challenge' : r.retryAfter !== undefined ? 'wait' : 'stop';
 
 export type Visit<S extends string> = Intent<S> & Asker & { readonly visitor?: string };
 
@@ -23,7 +23,12 @@ export function visitors<S extends string>(guard: Guard<S>) {
       return result;
     };
     const id = kept.get(key);
-    return { args: { intent, signals, correlationId }, challenge: id === undefined ? undefined : { id }, grant: grants.get(key), keep };
+    return {
+      args: { intent, signals, correlationId },
+      challenge: id === undefined ? undefined : { id },
+      grant: grants.get(key),
+      keep,
+    };
   };
   return {
     ...guard,
@@ -33,7 +38,9 @@ export function visitors<S extends string>(guard: Guard<S>) {
     },
     async respond({ answer, ...visit }: Visit<S> & { answer: string }) {
       const { args, challenge, keep } = open(visit as unknown as Visit<S>);
-      return keep(await guard.respond({ ...args, challenge: { id: challenge?.id ?? 'none', answer } }));
+      return keep(
+        await guard.respond({ ...args, challenge: { id: challenge?.id ?? 'none', answer } }),
+      );
     },
     async redeem(visit: Visit<S>) {
       const { args, grant, keep } = open(visit);

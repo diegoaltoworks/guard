@@ -2,21 +2,23 @@
 
 Three ports, all optional and independent:
 
-| Option | Port | Included adapters |
-|---|---|---|
+| Option    | Port                              | Included adapters                                                         |
+| --------- | --------------------------------- | ------------------------------------------------------------------------- |
 | `metrics` | `MetricsPort`: `count`, `observe` | `@diegoaltoworks/guard/opentelemetry`, `@diegoaltoworks/guard/prometheus` |
-| `logger` | `LoggerPort`: `log` | `@diegoaltoworks/guard/loggers`: `jsonLogger`, `fromPino`, `fromWinston` |
-| `onEvent` | `EventsPort` | yours, for alerts or anything else |
+| `logger`  | `LoggerPort`: `log`               | `@diegoaltoworks/guard/loggers`: `jsonLogger`, `fromPino`, `fromWinston`  |
+| `onEvent` | `EventsPort`                      | yours, for alerts or anything else                                        |
 
 ```ts
 createGuard({
   // ...
   metrics: openTelemetryMetrics({ meter: metrics.getMeter('guard') }), // or prometheusMetrics({ client: promClient })
   logger: fromPino({ logger }),
-  onEvent: ({ event }) => { if (event.detail === 'ban_started') pageSomeone(event); },
+  onEvent: ({ event }) => {
+    if (event.detail === 'ban_started') pageSomeone(event);
+  },
 });
 
-guard.request({ intent: { resource: 'order', action: 'lookup', /* ... */ }, signals });
+guard.request({ intent: { resource: 'order', action: 'lookup' /* ... */ }, signals });
 ```
 
 If any of them throws, the guard's decision is unaffected.
@@ -25,12 +27,12 @@ If any of them throws, the guard's decision is unaffected.
 
 ## Metrics
 
-| Metric | Type | Labels |
-|---|---|---|
-| `guard.decisions` | counter | `action` `resource` `call` `mode` `outcome` `detail` `signal` `status` |
-| `guard.steps` | counter | the same without `status`, plus `step` |
-| `guard.duration` | histogram, seconds | `action` `call` `outcome` |
-| `guard.step.duration` | histogram, seconds | `action` `call` `outcome` `step` |
+| Metric                | Type               | Labels                                                                 |
+| --------------------- | ------------------ | ---------------------------------------------------------------------- |
+| `guard.decisions`     | counter            | `action` `resource` `call` `mode` `outcome` `detail` `signal` `status` |
+| `guard.steps`         | counter            | the same without `status`, plus `step`                                 |
+| `guard.duration`      | histogram, seconds | `action` `call` `outcome`                                              |
+| `guard.step.duration` | histogram, seconds | `action` `call` `outcome` `step`                                       |
 
 **Count calls with `decisions`.** Each call adds exactly one. `steps` adds one for every gate reached, so summing it counts a call several times.
 
@@ -40,12 +42,12 @@ For your own metrics adapter, `METRICS` lists every name, unit and label, so you
 
 ## Log levels
 
-| Level | What |
-|---|---|
-| `error` | Something the guard depends on broke |
-| `warn` | Blocks, bans, bursts, and protection starting |
-| `info` | Every other final outcome |
-| `debug` | Each gate |
+| Level   | What                                          |
+| ------- | --------------------------------------------- |
+| `error` | Something the guard depends on broke          |
+| `warn`  | Blocks, bans, bursts, and protection starting |
+| `info`  | Every other final outcome                     |
+| `debug` | Each gate                                     |
 
 ## Calls
 
@@ -53,18 +55,18 @@ For your own metrics adapter, `METRICS` lists every name, unit and label, so you
 
 ## Outcomes and details
 
-| Outcome | Details | Meaning |
-|---|---|---|
-| `allowed` | `answer_correct`, `grant_redeemed`, `grant_not_needed`, `mode_off`, `mode_observe` | Let through |
-| `passed` | `grant_active`, `protected` | One gate cleared. Steps only |
-| `done` | `failure_recorded`, `protect_started` | A ban, block or failure was recorded |
-| `challenged` | `challenge_started`, `challenge_active`, `challenge_issued`, `challenge_pending`, `decoy_issued` | Must pass a challenge |
-| `limited` | `window_full`, `external_limit`, `wait_started`, `wait_active`, `issue_limit` | Slowed |
-| `blocked` | `block_started`, `block_active`, `burst`, `mode_closed` | Stopped until the block ends |
-| `banned` | `ban_started`, `ban_active`, `burst` | Stopped until unbanned |
-| `failed` | `answer_wrong`, `answer_exhausted`, `answer_missing`, `intent_changed`, `no_recipient`, `no_grant`, `signal_missing` | Did not verify |
-| `skipped` | `no_grant` | Did not apply. Steps only |
-| `error` | `storage_error`, `issue_error`, `verify_error`, `strategy_error` | Something you depend on broke |
+| Outcome      | Details                                                                                                              | Meaning                              |
+| ------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `allowed`    | `answer_correct`, `grant_redeemed`, `grant_not_needed`, `mode_off`, `mode_observe`                                   | Let through                          |
+| `passed`     | `grant_active`, `protected`                                                                                          | One gate cleared. Steps only         |
+| `done`       | `failure_recorded`, `protect_started`                                                                                | A ban, block or failure was recorded |
+| `challenged` | `challenge_started`, `challenge_active`, `challenge_issued`, `challenge_pending`, `decoy_issued`                     | Must pass a challenge                |
+| `limited`    | `window_full`, `external_limit`, `wait_started`, `wait_active`, `issue_limit`                                        | Slowed                               |
+| `blocked`    | `block_started`, `block_active`, `burst`, `mode_closed`                                                              | Stopped until the block ends         |
+| `banned`     | `ban_started`, `ban_active`, `burst`                                                                                 | Stopped until unbanned               |
+| `failed`     | `answer_wrong`, `answer_exhausted`, `answer_missing`, `intent_changed`, `no_recipient`, `no_grant`, `signal_missing` | Did not verify                       |
+| `skipped`    | `no_grant`                                                                                                           | Did not apply. Steps only            |
+| `error`      | `storage_error`, `issue_error`, `verify_error`, `strategy_error`                                                     | Something you depend on broke        |
 
 `storage_error` covers your storage, your limiter and `isBanned`. With `onStorageError: 'allowed'`, the outcome is `error` and the status is `allowed`: those calls were let through unchecked.
 
@@ -93,4 +95,4 @@ When `mode` is `observe`, `outcome` is what would have happened and `status` is 
 
 ## Privacy
 
-Events hold signal *names* such as `ip`, never values, subjects, metadata, ids or codes. Two fields need care: `error` comes from your own code and may hold anything, and `correlationId` is whatever you pass. Neither becomes a metric label, but both are logged.
+Events hold signal _names_ such as `ip`, never values, subjects, metadata, ids or codes. Two fields need care: `error` comes from your own code and may hold anything, and `correlationId` is whatever you pass. Neither becomes a metric label, but both are logged.

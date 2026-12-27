@@ -12,24 +12,58 @@ import type { JudgeInput, Judgement, StoragePort, Window } from '../ports/storag
  * For shared storage, return a different connection each time `open` is called,
  * so the parallel tests exercise real contention.
  */
-export function storageContract({ name, open }: { readonly name: string; readonly open: () => StoragePort }) {
+export function storageContract({
+  name,
+  open,
+}: {
+  readonly name: string;
+  readonly open: () => StoragePort;
+}) {
   describe(`storage contract: ${name}`, () => {
     const a = open();
     const b = open();
     // An adapter that holds its own state is only shared through one instance.
     const pick = (shared: boolean, i: number) => (shared && i % 2 ? b : a);
     const newKey = () => `contract:{${randomUUID()}}:`;
-    const input = (over: Partial<JudgeInput> = {}, win: Partial<Window> = {}, k = newKey()): JudgeInput => ({
+    const input = (
+      over: Partial<JudgeInput> = {},
+      win: Partial<Window> = {},
+      k = newKey(),
+    ): JudgeInput => ({
       mode: 'request',
       keys: {
-        ban: `${k}ban`, block: `${k}block`, protect: `${k}protect`, strikes: `${k}strikes`,
-        wait: `${k}wait`, challenge: `${k}challenge`, ignored: `${k}ignored`, persisted: `${k}persisted`,
+        ban: `${k}ban`,
+        block: `${k}block`,
+        protect: `${k}protect`,
+        strikes: `${k}strikes`,
+        wait: `${k}wait`,
+        challenge: `${k}challenge`,
+        ignored: `${k}ignored`,
+        persisted: `${k}persisted`,
       },
-      windows: [{ key: `${k}w`, member: randomUUID(), windowMs: 60_000, max: 1, onHit: 'escalate', protectMs: 60_000, ...win }],
-      ladder: [], burst: 0, burstMs: 60_000, persist: 0, persistMs: 60_000, memoryMs: 60_000, ...over,
+      windows: [
+        {
+          key: `${k}w`,
+          member: randomUUID(),
+          windowMs: 60_000,
+          max: 1,
+          onHit: 'escalate',
+          protectMs: 60_000,
+          ...win,
+        },
+      ],
+      ladder: [],
+      burst: 0,
+      burstMs: 60_000,
+      persist: 0,
+      persistMs: 60_000,
+      memoryMs: 60_000,
+      ...over,
     });
-    const again = (i: JudgeInput, member: string = randomUUID()): JudgeInput =>
-      ({ ...i, windows: i.windows.map((x) => ({ ...x, member })) });
+    const again = (i: JudgeInput, member: string = randomUUID()): JudgeInput => ({
+      ...i,
+      windows: i.windows.map((x) => ({ ...x, member })),
+    });
     const state = async (i: JudgeInput) => (await a.judge(i)).state;
     const blocked = async (s: StoragePort, k: string) => {
       const i = input({ mode: 'check' }, {}, k);
@@ -40,11 +74,15 @@ export function storageContract({ name, open }: { readonly name: string; readonl
       await a.put({ key: k, ttlMs: 5_000 });
       return blocked(b, k);
     };
-    const many = async <T>(n: number, work: (s: StoragePort) => Promise<T>): Promise<readonly T[]> => {
+    const many = async <T>(
+      n: number,
+      work: (s: StoragePort) => Promise<T>,
+    ): Promise<readonly T[]> => {
       const shared = await isShared();
       return Promise.all(Array.from({ length: n }, (_, x) => work(pick(shared, x))));
     };
-    const count = (js: readonly Judgement[], s: Judgement['state']) => js.filter((j) => j.state === s).length;
+    const count = (js: readonly Judgement[], s: Judgement['state']) =>
+      js.filter((j) => j.state === s).length;
 
     it('counting: parallel calls never exceed max', async () => {
       const i = input({}, { max: 7, onHit: 'wait' });
@@ -69,9 +107,18 @@ export function storageContract({ name, open }: { readonly name: string; readonl
     });
 
     it('ladder: climbs one step per strike and repeats the last', async () => {
-      const i = input({ ladder: [{ kind: 'wait', ms: 80 }, { kind: 'block', ms: 100 }] });
+      const i = input({
+        ladder: [
+          { kind: 'wait', ms: 80 },
+          { kind: 'block', ms: 100 },
+        ],
+      });
       assert.equal(await state(i), 'ok');
-      for (const [kind, ms] of [['wait', 80], ['block', 100], ['block', 100]] as const) {
+      for (const [kind, ms] of [
+        ['wait', 80],
+        ['block', 100],
+        ['block', 100],
+      ] as const) {
         const j = await a.judge(again(i));
         assert.deepEqual([j.state, j.started, j.retryMs], [kind, true, ms]);
         const active = await a.judge(again(i));
@@ -82,7 +129,12 @@ export function storageContract({ name, open }: { readonly name: string; readonl
     });
 
     it('ladder: challenge holds until its key is removed, then ban never ends', async () => {
-      const i = input({ ladder: [{ kind: 'challenge', ms: 0 }, { kind: 'ban', ms: 0 }] });
+      const i = input({
+        ladder: [
+          { kind: 'challenge', ms: 0 },
+          { kind: 'ban', ms: 0 },
+        ],
+      });
       await a.judge(i);
       assert.equal(await state(again(i)), 'challenge');
       assert.equal(await state(again(i)), 'challenge');
@@ -95,7 +147,11 @@ export function storageContract({ name, open }: { readonly name: string; readonl
     });
 
     it('ladder: a parallel burst adds one strike, or jumps once if burst is set', async () => {
-      const ladder = [{ kind: 'wait' as const, ms: 5_000 }, { kind: 'challenge' as const, ms: 0 }, { kind: 'block' as const, ms: 9_000 }];
+      const ladder = [
+        { kind: 'wait' as const, ms: 5_000 },
+        { kind: 'challenge' as const, ms: 0 },
+        { kind: 'block' as const, ms: 9_000 },
+      ];
       const calm = input({ ladder });
       const out = await many(50, (s) => s.judge(again(calm)));
       assert.deepEqual([count(out, 'ok'), count(out, 'wait')], [1, 49]);
@@ -110,20 +166,37 @@ export function storageContract({ name, open }: { readonly name: string; readonl
     });
 
     it('strike: works without counting, once per active penalty', async () => {
-      const i = input({ mode: 'strike', windows: [], ladder: [{ kind: 'wait', ms: 5_000 }, { kind: 'ban', ms: 0 }] });
+      const i = input({
+        mode: 'strike',
+        windows: [],
+        ladder: [
+          { kind: 'wait', ms: 5_000 },
+          { kind: 'ban', ms: 0 },
+        ],
+      });
       const out = await many(10, (s) => s.judge(i));
       assert.equal(count(out, 'wait'), 10);
       assert.equal(out.filter((j) => j.started).length, 1);
     });
 
     it('exhausted: fails an active challenge, but not an active wait', async () => {
-      const ladder = [{ kind: 'challenge' as const, ms: 0 }, { kind: 'wait' as const, ms: 5_000 }, { kind: 'ban' as const, ms: 0 }];
+      const ladder = [
+        { kind: 'challenge' as const, ms: 0 },
+        { kind: 'wait' as const, ms: 5_000 },
+        { kind: 'ban' as const, ms: 0 },
+      ];
       const i = input({ mode: 'exhausted', windows: [], ladder });
-      assert.deepEqual([await state(i), await state(i), await state(i)], ['challenge', 'wait', 'wait']);
+      assert.deepEqual(
+        [await state(i), await state(i), await state(i)],
+        ['challenge', 'wait', 'wait'],
+      );
     });
 
     it('persist: requests that ignore a challenge strike once, even in parallel', async () => {
-      const ladder = [{ kind: 'challenge' as const, ms: 0 }, { kind: 'block' as const, ms: 9_000 }];
+      const ladder = [
+        { kind: 'challenge' as const, ms: 0 },
+        { kind: 'block' as const, ms: 9_000 },
+      ];
       const i = input({ ladder, persist: 10 });
       await a.judge(i);
       assert.equal(await state(again(i)), 'challenge');
@@ -133,7 +206,16 @@ export function storageContract({ name, open }: { readonly name: string; readonl
     });
 
     it('peek: reports a penalty without changing anything', async () => {
-      const i = input({ mode: 'strike', windows: [], burst: 3, persist: 3, ladder: [{ kind: 'challenge', ms: 0 }, { kind: 'ban', ms: 0 }] });
+      const i = input({
+        mode: 'strike',
+        windows: [],
+        burst: 3,
+        persist: 3,
+        ladder: [
+          { kind: 'challenge', ms: 0 },
+          { kind: 'ban', ms: 0 },
+        ],
+      });
       const peek = { ...i, mode: 'peek' as const };
       assert.equal(await state(peek), 'ok');
       await a.judge(i);
@@ -141,7 +223,15 @@ export function storageContract({ name, open }: { readonly name: string; readonl
     });
 
     it('strike: strikes are forgotten after memoryMs', async () => {
-      const i = input({ mode: 'strike', windows: [], memoryMs: 120, ladder: [{ kind: 'wait', ms: 40 }, { kind: 'ban', ms: 0 }] });
+      const i = input({
+        mode: 'strike',
+        windows: [],
+        memoryMs: 120,
+        ladder: [
+          { kind: 'wait', ms: 40 },
+          { kind: 'ban', ms: 0 },
+        ],
+      });
       assert.equal(await state(i), 'wait');
       await sleep(170);
       assert.equal(await state(i), 'wait');
@@ -149,7 +239,10 @@ export function storageContract({ name, open }: { readonly name: string; readonl
 
     it('failure: acts on the failure that reaches max, then starts again', async () => {
       const i = input({ mode: 'failure' }, { max: 3, onHit: 'protect', protectMs: 150 });
-      assert.deepEqual([await state(again(i)), await state(again(i)), await state(again(i))], ['ok', 'ok', 'protect']);
+      assert.deepEqual(
+        [await state(again(i)), await state(again(i)), await state(again(i))],
+        ['ok', 'ok', 'protect'],
+      );
       const seen = await a.judge({ ...i, mode: 'request', windows: [] });
       assert.deepEqual([seen.state, seen.protected], ['ok', true]);
       assert.equal(await state(again(i)), 'ok');
@@ -170,10 +263,20 @@ export function storageContract({ name, open }: { readonly name: string; readonl
       const k = newKey();
       await a.put({ key: `${k}forever` });
       await a.put({ key: `${k}brief`, ttlMs: 80 });
-      assert.deepEqual([await blocked(a, `${k}forever`), await blocked(a, `${k}brief`), await blocked(a, `${k}none`)], [true, true, false]);
+      assert.deepEqual(
+        [
+          await blocked(a, `${k}forever`),
+          await blocked(a, `${k}brief`),
+          await blocked(a, `${k}none`),
+        ],
+        [true, true, false],
+      );
       await sleep(120);
       await a.remove({ keys: [`${k}forever`, `${k}none`] });
-      assert.deepEqual([await blocked(a, `${k}forever`), await blocked(a, `${k}brief`)], [false, false]);
+      assert.deepEqual(
+        [await blocked(a, `${k}forever`), await blocked(a, `${k}brief`)],
+        [false, false],
+      );
     });
 
     it('uncount: gives the place back, and only that one', async () => {
@@ -192,12 +295,25 @@ export function storageContract({ name, open }: { readonly name: string; readonl
       assert.equal(await a.challengeIntent({ key: `${k}c` }), null);
       await a.createChallenge({ key: `${k}c`, intentHash: 'A', ttlMs: 5_000 });
       assert.equal(await a.challengeIntent({ key: `${k}c` }), 'A');
-      assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'B', maxTries: 1 }), { state: 'changed' });
-      assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 1 }), { state: 'ok', last: true, issued: false }, 'the wrong intent used no try');
-      assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 1 }), { state: 'exhausted' });
+      assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'B', maxTries: 1 }), {
+        state: 'changed',
+      });
+      assert.deepEqual(
+        await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 1 }),
+        { state: 'ok', last: true, issued: false },
+        'the wrong intent used no try',
+      );
+      assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 1 }), {
+        state: 'exhausted',
+      });
       await a.remove({ keys: [`${k}c`] });
-      assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 1 }), { state: 'missing' });
-      assert.equal(await a.passChallenge({ key: `${k}c`, grantKey: `${k}g`, grantMs: 5_000 }), false);
+      assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 1 }), {
+        state: 'missing',
+      });
+      assert.equal(
+        await a.passChallenge({ key: `${k}c`, grantKey: `${k}g`, grantMs: 5_000 }),
+        false,
+      );
     });
 
     it('challenge: knows whether it was issued, and marking it changes nothing else', async () => {
@@ -218,9 +334,13 @@ export function storageContract({ name, open }: { readonly name: string; readonl
       const k = newKey();
       await a.createChallenge({ key: `${k}c`, intentHash: 'A', ttlMs: 5_000 });
       assert.equal(await a.grantAge({ key: `${k}g`, intentHash: 'A' }), null);
-      const out = await many(20, (s) => s.passChallenge({ key: `${k}c`, grantKey: `${k}g`, grantMs: 150 }));
+      const out = await many(20, (s) =>
+        s.passChallenge({ key: `${k}c`, grantKey: `${k}g`, grantMs: 150 }),
+      );
       assert.equal(out.filter(Boolean).length, 1);
-      assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 5 }), { state: 'missing' });
+      assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 5 }), {
+        state: 'missing',
+      });
       const age = await a.grantAge({ key: `${k}g`, intentHash: 'A' });
       assert.ok(age !== null && age >= 0 && age < 150);
       assert.equal(await a.grantAge({ key: `${k}g`, intentHash: 'B' }), null);
@@ -231,7 +351,9 @@ export function storageContract({ name, open }: { readonly name: string; readonl
     it('challenge: parallel tries never exceed the limit', async () => {
       const k = newKey();
       await a.createChallenge({ key: `${k}c`, intentHash: 'A', ttlMs: 5_000 });
-      const out = await many(20, (s) => s.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 3 }));
+      const out = await many(20, (s) =>
+        s.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 3 }),
+      );
       const ok = out.filter((r) => r.state === 'ok');
       assert.equal(ok.length, 3);
       assert.equal(ok.filter((r) => r.last).length, 1);
@@ -243,11 +365,16 @@ export function storageContract({ name, open }: { readonly name: string; readonl
       assert.equal(await a.redeemGrant({ key: `${k}g`, intentHash: 'A', maxAgeMs: 1_000 }), false);
       const grant = async () => {
         await a.createChallenge({ key: `${k}c`, intentHash: 'A', ttlMs: 5_000 });
-        assert.equal(await a.passChallenge({ key: `${k}c`, grantKey: `${k}g`, grantMs: 5_000 }), true);
+        assert.equal(
+          await a.passChallenge({ key: `${k}c`, grantKey: `${k}g`, grantMs: 5_000 }),
+          true,
+        );
       };
       await grant();
       assert.equal(await a.redeemGrant({ key: `${k}g`, intentHash: 'B', maxAgeMs: 1_000 }), false);
-      const out = await many(20, (s) => s.redeemGrant({ key: `${k}g`, intentHash: 'A', maxAgeMs: 1_000 }));
+      const out = await many(20, (s) =>
+        s.redeemGrant({ key: `${k}g`, intentHash: 'A', maxAgeMs: 1_000 }),
+      );
       assert.equal(out.filter(Boolean).length, 1);
       assert.equal(await a.grantAge({ key: `${k}g`, intentHash: 'A' }), null);
       await grant();
@@ -260,7 +387,9 @@ export function storageContract({ name, open }: { readonly name: string; readonl
       const k = newKey();
       await a.createChallenge({ key: `${k}c`, intentHash: 'A', ttlMs: 60 });
       await sleep(100);
-      assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 3 }), { state: 'missing' });
+      assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 3 }), {
+        state: 'missing',
+      });
       assert.equal(await a.challengeIntent({ key: `${k}c` }), null);
       assert.equal(await a.passChallenge({ key: `${k}c`, grantKey: `${k}g`, grantMs: 100 }), false);
     });

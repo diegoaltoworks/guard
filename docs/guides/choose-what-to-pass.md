@@ -2,13 +2,13 @@
 
 Every call takes one **intent**: something somebody wants to do. Beside it goes who is asking: the **signals**. Each fact has one home.
 
-| | `metadata`, in the intent | `signals`, beside it |
-|---|---|---|
-| Says | What is being done | Who is asking, and from where |
-| Example | `{ newEmail: 'new@example.com' }` | `{ device, ip, client: 'web' }` |
-| Used for | Tying a code to exactly this action | Counting, blocking and banning |
-| If it changes before the answer | The code is useless | Nothing breaks |
-| Comes from | Your records and the request | The connection, and your own server |
+|                                 | `metadata`, in the intent           | `signals`, beside it                |
+| ------------------------------- | ----------------------------------- | ----------------------------------- |
+| Says                            | What is being done                  | Who is asking, and from where       |
+| Example                         | `{ newEmail: 'new@example.com' }`   | `{ device, ip, client: 'web' }`     |
+| Used for                        | Tying a code to exactly this action | Counting, blocking and banning      |
+| If it changes before the answer | The code is useless                 | Nothing breaks                      |
+| Comes from                      | Your records and the request        | The connection, and your own server |
 
 The intent is exactly what gets hashed and approved. Signals stay out of it for one reason. A new email address must not change between the code being sent and the action running. An IP address often does: a phone moves from wifi to mobile in the middle.
 
@@ -24,22 +24,22 @@ If your provider must check a detail before it sends, such as a postcode, put th
 
 ## The standard signals
 
-| Signal | What it is | Watch out |
-|---|---|---|
-| `device` | An id you issued, in a signed cookie | Deleting the cookie gets a new one |
-| `ip` | The address, as seen by a proxy you trust | Shared by many people |
-| `userAgent` | The `User-Agent` header | The caller can send anything |
-| `hostname` | The host name the request came in on | Shared by everyone on that site |
-| `client` | Which of your apps: `web`, `ios` | Shared by everyone using that app |
-| `channel` | How it reached you: `online`, `call-centre`, a partner | Shared by everyone on that channel |
+| Signal      | What it is                                             | Watch out                          |
+| ----------- | ------------------------------------------------------ | ---------------------------------- |
+| `device`    | An id you issued, in a signed cookie                   | Deleting the cookie gets a new one |
+| `ip`        | The address, as seen by a proxy you trust              | Shared by many people              |
+| `userAgent` | The `User-Agent` header                                | The caller can send anything       |
+| `hostname`  | The host name the request came in on                   | Shared by everyone on that site    |
+| `client`    | Which of your apps: `web`, `ios`                       | Shared by everyone using that app  |
+| `channel`   | How it reached you: `online`, `call-centre`, a partner | Shared by everyone on that channel |
 
 Three more names can be used in `per`, and you never pass them:
 
-| `per` | Counts |
-|---|---|
-| `ipAgent` | `ip` and `userAgent` together |
+| `per`     | Counts                                |
+| --------- | ------------------------------------- |
+| `ipAgent` | `ip` and `userAgent` together         |
 | `subject` | The thing itself, such as one account |
-| `action` | Everyone doing this action |
+| `action`  | Everyone doing this action            |
 
 On a shared signal, use `onHit: 'wait'`. Escalating would block every user on that app or site.
 
@@ -68,7 +68,9 @@ Declare it once. It is then checked everywhere, in `signals`, in `per` and in `e
 
 ```ts
 declare module '@diegoaltoworks/guard' {
-  interface Signals { partner?: string | undefined }
+  interface Signals {
+    partner?: string | undefined;
+  }
 }
 ```
 

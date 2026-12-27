@@ -4,7 +4,10 @@ import { parseRow, storageOn, tidy } from '../core/rows.js';
 import type { StoragePort } from '../ports/storage.js';
 
 /** What is in the row now, and the store's own time in ms. No text if there is no such row. */
-export interface Row { readonly text: string | null | undefined; readonly now: number }
+export interface Row {
+  readonly text: string | null | undefined;
+  readonly now: number;
+}
 export interface Changed<T> {
   readonly result: T;
   /** Write this to the row. Undefined when nothing changed, so there is nothing to write. */
@@ -12,7 +15,10 @@ export interface Changed<T> {
   /** In ms. The row can be deleted after this. Null if something in it never expires. */
   readonly expiresAt: number | null;
 }
-export interface Step<T> { readonly id: string; readonly change: (row: Row) => Changed<T> }
+export interface Step<T> {
+  readonly id: string;
+  readonly change: (row: Row) => Changed<T>;
+}
 /**
  * Read the row, call `change`, and write what it gives back, as one step that nothing else can
  * come between. Returns `result`. `change` has no side effects, so it can be run again.
@@ -21,17 +27,31 @@ export type Update = <T>(step: Step<T>) => Promise<T>;
 
 /** Storage from one function. See docs/guides/write-a-storage-adapter.md */
 export const storageFrom = ({ update }: { readonly update: Update }): StoragePort =>
-  storageOn((id, work) => update({ id, change: ({ text, now }) => {
-    const state = parseRow(text);
-    const changes = { any: false };
-    const result = work(state, now, () => { changes.any = true; });
-    if (!changes.any) return { result, text: undefined, expiresAt: null };
-    const last = tidy(state, now);
-    // Never long ago, even when nothing is left: DynamoDB keeps items whose time is years past.
-    return { result, text: JSON.stringify(state), expiresAt: last === null ? null : Math.max(last, now) };
-  } }));
+  storageOn((id, work) =>
+    update({
+      id,
+      change: ({ text, now }) => {
+        const state = parseRow(text);
+        const changes = { any: false };
+        const result = work(state, now, () => {
+          changes.any = true;
+        });
+        if (!changes.any) return { result, text: undefined, expiresAt: null };
+        const last = tidy(state, now);
+        // Never long ago, even when nothing is left: DynamoDB keeps items whose time is years past.
+        return {
+          result,
+          text: JSON.stringify(state),
+          expiresAt: last === null ? null : Math.max(last, now),
+        };
+      },
+    }),
+  );
 
-export interface VersionedRow { readonly text: string; readonly version: string }
+export interface VersionedRow {
+  readonly text: string;
+  readonly version: string;
+}
 export interface Versions {
   /** The latest row, never a copy that may be behind. Undefined if there is none. */
   readonly read: (row: { readonly id: string }) => Promise<VersionedRow | undefined>;
@@ -39,9 +59,13 @@ export interface Versions {
    * Write the row only if its version is still `was`, or only if there is no row when `was` is
    * undefined. False if somebody else got there first.
    */
-  readonly save: (row: VersionedRow & {
-    readonly id: string; readonly was: string | undefined; readonly expiresAt: number | null;
-  }) => Promise<boolean>;
+  readonly save: (
+    row: VersionedRow & {
+      readonly id: string;
+      readonly was: string | undefined;
+      readonly expiresAt: number | null;
+    },
+  ) => Promise<boolean>;
   /** How long one step may take in all, with any waiting and trying again. Default 5000. */
   readonly timeoutMs?: number | undefined;
 }
@@ -56,24 +80,48 @@ interface Job {
   readonly fail: (error: unknown) => void;
 }
 
-function newJob<T>({ change, timeoutMs }: Pick<Step<T>, 'change'> & { readonly timeoutMs: number }): { readonly job: Job; readonly answer: Promise<T> } {
+function newJob<T>({
+  change,
+  timeoutMs,
+}: Pick<Step<T>, 'change'> & { readonly timeoutMs: number }): {
+  readonly job: Job;
+  readonly answer: Promise<T>;
+} {
   let live = true;
   let latest: Changed<T> | undefined;
   let done = () => {};
   let fail: Job['fail'] = () => {};
   const answer = new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => fail(new Error('Changing this row took too long')), timeoutMs);
-    const end = () => { live = false; clearTimeout(timer); };
-    done = () => { end(); if (latest) resolve(latest.result); };
-    fail = (error) => { end(); reject(error instanceof Error ? error : new Error(String(error))); };
+    const end = () => {
+      live = false;
+      clearTimeout(timer);
+    };
+    done = () => {
+      end();
+      if (latest) resolve(latest.result);
+    };
+    fail = (error) => {
+      end();
+      reject(error instanceof Error ? error : new Error(String(error)));
+    };
   });
-  return { answer, job: {
-    settled: answer.then(() => undefined, () => undefined),
-    live: () => live,
-    apply: (row) => { latest = change(row); return latest; },
-    done: () => done(),
-    fail: (error) => fail(error),
-  } };
+  return {
+    answer,
+    job: {
+      settled: answer.then(
+        () => undefined,
+        () => undefined,
+      ),
+      live: () => live,
+      apply: (row) => {
+        latest = change(row);
+        return latest;
+      },
+      done: () => done(),
+      fail: (error) => fail(error),
+    },
+  };
 }
 
 /** `update` for a store that can't lock a row, but can refuse to overwrite a newer one. */
@@ -114,7 +162,9 @@ export function byVersion({ read, save, timeoutMs = 5_000 }: Versions): Update {
   async function work(id: string, queue: Job[]) {
     while (queue.length) {
       const jobs = queue.splice(0).filter((job) => job.live());
-      attempt(id, jobs).catch((error: unknown) => { for (const job of jobs) job.fail(error); });
+      attempt(id, jobs).catch((error: unknown) => {
+        for (const job of jobs) job.fail(error);
+      });
       // Not the attempt itself: a store that never answers must not hold up the steps after these.
       await Promise.all(jobs.map((job) => job.settled));
     }

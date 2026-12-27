@@ -12,7 +12,13 @@ import { localIssuer } from '@diegoaltoworks/guard/local-issuer';
 import type { LocalIssuerOptions } from '@diegoaltoworks/guard/local-issuer';
 
 /** The guard service. Run as many copies as you like, all with the same storage and secrets. */
-export function createService({ storage, secret, codeSecret, send, tokens }: {
+export function createService({
+  storage,
+  secret,
+  codeSecret,
+  send,
+  tokens,
+}: {
   readonly storage: StoragePort;
   readonly secret: string;
   readonly codeSecret: string;
@@ -20,11 +26,15 @@ export function createService({ storage, secret, codeSecret, send, tokens }: {
   readonly tokens: { readonly downstream: string; readonly upstream: string };
 }): RequestListener {
   const guard = createGuard({
-    storage, secret,
+    storage,
+    secret,
     strategies: {
       changeEmail: {
         level: 'sensitive',
-        limits: [{ per: 'device', max: 5, window: '1h' }, { per: 'ip', max: 50, window: '1h' }],
+        limits: [
+          { per: 'device', max: 5, window: '1h' },
+          { per: 'ip', max: 50, window: '1h' },
+        ],
         challenge: { by: localIssuer({ secret: codeSecret, send }) },
       },
     },
@@ -33,27 +43,57 @@ export function createService({ storage, secret, codeSecret, send, tokens }: {
     guard,
     appOf: appsByToken({
       apps: [
-        { name: 'downstream', tokens: [tokens.downstream], can: { changeEmail: ['request', 'respond'] } },
+        {
+          name: 'downstream',
+          tokens: [tokens.downstream],
+          can: { changeEmail: ['request', 'respond'] },
+        },
         { name: 'upstream', tokens: [tokens.upstream], can: { changeEmail: ['redeem'] } },
       ],
     }),
-    onProblem: ({ status, app, call, error }) => console.warn('guard service', { status, app, call, error }),
+    onProblem: ({ status, app, call, error }) =>
+      console.warn('guard service', { status, app, call, error }),
   });
   // For the cluster to see that this copy is running. It says nothing about storage.
   return (req, res) => (req.url === '/health' ? void res.writeHead(200).end() : service(req, res));
 }
 
-const intentFor = ({ accountId, newEmail }: { readonly accountId: string; readonly newEmail: string }): Intent<'changeEmail'> =>
-  ({ resource: 'account', subject: accountId, action: 'changeEmail', metadata: { newEmail } });
+const intentFor = ({
+  accountId,
+  newEmail,
+}: {
+  readonly accountId: string;
+  readonly newEmail: string;
+}): Intent<'changeEmail'> => ({
+  resource: 'account',
+  subject: accountId,
+  action: 'changeEmail',
+  metadata: { newEmail },
+});
 
-interface Change { readonly accountId: string; readonly newEmail: string; readonly signals: Signals }
+interface Change {
+  readonly accountId: string;
+  readonly newEmail: string;
+  readonly signals: Signals;
+}
 export interface UpstreamServer {
   readonly changeEmail: (change: Change & { readonly grant: Result['grant'] }) => Promise<Result>;
 }
 
 /** The downstream server. `guard` is a `remoteGuard`, but nothing here depends on that. */
-export const createDownstream = ({ guard, upstream }: { readonly guard: Pick<Guard<'changeEmail'>, 'request' | 'respond'>; readonly upstream: UpstreamServer }) => ({
-  async changeEmail({ challenge, ...change }: Change & { readonly challenge?: { readonly id: string; readonly answer: string } }): Promise<Result> {
+export const createDownstream = ({
+  guard,
+  upstream,
+}: {
+  readonly guard: Pick<Guard<'changeEmail'>, 'request' | 'respond'>;
+  readonly upstream: UpstreamServer;
+}) => ({
+  async changeEmail({
+    challenge,
+    ...change
+  }: Change & {
+    readonly challenge?: { readonly id: string; readonly answer: string };
+  }): Promise<Result> {
     const asked = { intent: intentFor(change), signals: change.signals };
     const result = challenge
       ? await guard.respond({ ...asked, challenge }) // step 6
@@ -64,12 +104,22 @@ export const createDownstream = ({ guard, upstream }: { readonly guard: Pick<Gua
 });
 
 /** The upstream server. It builds the intent itself, from the change that it is about to make. */
-export const createUpstream = ({ guard, save }: {
+export const createUpstream = ({
+  guard,
+  save,
+}: {
   readonly guard: Pick<Guard<'changeEmail'>, 'redeem'>;
-  readonly save: (change: { readonly accountId: string; readonly newEmail: string }) => Promise<void>;
+  readonly save: (change: {
+    readonly accountId: string;
+    readonly newEmail: string;
+  }) => Promise<void>;
 }): UpstreamServer => ({
   async changeEmail({ accountId, newEmail, signals, grant }) {
-    const redeemed = await guard.redeem({ intent: intentFor({ accountId, newEmail }), signals, grant }); // step 9
+    const redeemed = await guard.redeem({
+      intent: intentFor({ accountId, newEmail }),
+      signals,
+      grant,
+    }); // step 9
     if (!redeemed.allowed) return redeemed;
     await save({ accountId, newEmail }); // step 11
     return { allowed: true };

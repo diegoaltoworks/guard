@@ -41,13 +41,13 @@ The second call adds the challenge from the first result, with the answer in it:
 
 `"allowed": false` means not done. What comes with it says what to do next: answer the `challenge`, wait for `retryAfter`, or stop.
 
-| HTTP | Body | Show |
-|---|---|---|
-| `202` | `{ "allowed": false, "challenge": { "id": "3d55d812-..." } }` | The code box. Keep the `challenge` |
-| `429` | `{ "allowed": false, "retryAfter": 40 }` | A countdown of `retryAfter` seconds |
-| `403` | `{ "allowed": false }` | A full stop. See [flow 4](handle-every-flow.md#4-the-code-is-finished) and [flow 7](handle-every-flow.md#7-stopped) |
-| `200` | `{ "allowed": true }` | Done. The action has already run |
-| `5xx`, or no reply | | "We're not sure that worked". See [flow 8](handle-every-flow.md#8-no-reply) |
+| HTTP               | Body                                                          | Show                                                                                                                |
+| ------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `202`              | `{ "allowed": false, "challenge": { "id": "3d55d812-..." } }` | The code box. Keep the `challenge`                                                                                  |
+| `429`              | `{ "allowed": false, "retryAfter": 40 }`                      | A countdown of `retryAfter` seconds                                                                                 |
+| `403`              | `{ "allowed": false }`                                        | A full stop. See [flow 4](handle-every-flow.md#4-the-code-is-finished) and [flow 7](handle-every-flow.md#7-stopped) |
+| `200`              | `{ "allowed": true }`                                         | Done. The action has already run                                                                                    |
+| `5xx`, or no reply |                                                               | "We're not sure that worked". See [flow 8](handle-every-flow.md#8-no-reply)                                         |
 
 A `429` also carries `Retry-After`. A page on another origin can only read that header if the server exposes it, so prefer the body. A `429` from a CDN may have neither, so have a default, such as 60 seconds.
 
@@ -75,16 +75,16 @@ codeForm.onsubmit = (event) => {
 };
 ```
 
-| View | Draw | The person can |
-|---|---|---|
-| `ready` | The button | Press it |
-| `sending` | The button, locked | Nothing |
-| `code` | The code box. If `wrong`, say so. Holds the `challenge`, if you want to keep it | Type a code |
-| `wait` | A countdown to `until` | Nothing until it ends |
-| `stopped`, `again: true` | "That code no longer works", and a button for a new one | Ask for a new code |
-| `stopped`, `again: false` | "We can't do that online", and how to reach you | Contact you |
-| `unknown` | "We're not sure that worked", and a link to check | Look at the current state |
-| `done` | The result | Carry on |
+| View                      | Draw                                                                            | The person can            |
+| ------------------------- | ------------------------------------------------------------------------------- | ------------------------- |
+| `ready`                   | The button                                                                      | Press it                  |
+| `sending`                 | The button, locked                                                              | Nothing                   |
+| `code`                    | The code box. If `wrong`, say so. Holds the `challenge`, if you want to keep it | Type a code               |
+| `wait`                    | A countdown to `until`                                                          | Nothing until it ends     |
+| `stopped`, `again: true`  | "That code no longer works", and a button for a new one                         | Ask for a new code        |
+| `stopped`, `again: false` | "We can't do that online", and how to reach you                                 | Contact you               |
+| `unknown`                 | "We're not sure that worked", and a link to check                               | Look at the current state |
+| `done`                    | The result                                                                      | Carry on                  |
 
 Make a new `guardedAction` when the details change. A cookie on the same origin is sent by itself. For anything else, add your token or `credentials` to the `fetch`.
 
@@ -102,21 +102,21 @@ Use this wording in every case, and leave the address out, so that the page says
 
 ## Words that work
 
-| Moment | Say | Not |
-|---|---|---|
-| Code needed | "Enter the code we sent to a***@example.com" | "Verification required" |
-| Code needed, login or lookup | "If those details match, we've sent a code" | "We've sent a code to a***@example.com" |
-| Wrong code | "That code isn't right" | "2 tries left" |
-| Code finished | "That code no longer works. Send a new one?" | "Session expired" |
-| Wait | "Try again in 40 seconds" | "Too many requests" |
-| Stopped | "We can't do that online. Call us on ..." | "You are banned" |
-| No reply | "We're not sure that worked. Check your account" | "Failed. Try again" |
+| Moment                       | Say                                              | Not                                     |
+| ---------------------------- | ------------------------------------------------ | --------------------------------------- |
+| Code needed                  | "Enter the code we sent to a***@example.com"     | "Verification required"                 |
+| Code needed, login or lookup | "If those details match, we've sent a code"      | "We've sent a code to a***@example.com" |
+| Wrong code                   | "That code isn't right"                          | "2 tries left"                          |
+| Code finished                | "That code no longer works. Send a new one?"     | "Session expired"                       |
+| Wait                         | "Try again in 40 seconds"                        | "Too many requests"                     |
+| Stopped                      | "We can't do that online. Call us on ..."        | "You are banned"                        |
+| No reply                     | "We're not sure that worked. Check your account" | "Failed. Try again"                     |
 
 ## The code box
 
 ```html
 <label for="code">6-digit code</label>
-<input id="code" inputmode="numeric" autocomplete="one-time-code" aria-describedby="code-help">
+<input id="code" inputmode="numeric" autocomplete="one-time-code" aria-describedby="code-help" />
 <p id="code-help" role="status">We've sent a code to a***@example.com.</p>
 ```
 

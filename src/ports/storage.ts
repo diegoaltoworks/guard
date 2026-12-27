@@ -39,8 +39,14 @@ export interface JudgeInput {
   readonly mode: 'check' | 'peek' | 'request' | 'strike' | 'exhausted' | 'failure';
   /** Opaque strings. The {braced} part is shared by everything in one input. */
   readonly keys: {
-    readonly ban: string; readonly block: string; readonly protect: string; readonly strikes: string;
-    readonly wait: string; readonly challenge: string; readonly ignored: string; readonly persisted: string;
+    readonly ban: string;
+    readonly block: string;
+    readonly protect: string;
+    readonly strikes: string;
+    readonly wait: string;
+    readonly challenge: string;
+    readonly ignored: string;
+    readonly persisted: string;
   };
   readonly windows: readonly Window[];
   readonly ladder: readonly LadderStep[];
@@ -94,17 +100,33 @@ export interface StoragePort {
   /** Takes one member back out of a window. */
   uncount(what: { readonly key: string; readonly member: string }): Promise<void>;
   /** The key is new every time, so there is never one there already. */
-  createChallenge(challenge: { readonly key: string; readonly intentHash: string; readonly ttlMs: number }): Promise<void>;
+  createChallenge(challenge: {
+    readonly key: string;
+    readonly intentHash: string;
+    readonly ttlMs: number;
+  }): Promise<void>;
   /** Records that the challenge reached somebody. Until then, no answer to it is right. Does nothing if it is gone. */
   markIssued(challenge: { readonly key: string }): Promise<void>;
   /** The hash of the intent a live challenge was issued for, or null. */
   challengeIntent(challenge: { readonly key: string }): Promise<string | null>;
   /** Uses up one try before the answer is checked, so parallel answers can't exceed the limit. */
-  tryChallenge(attempt: { readonly key: string; readonly intentHash: string; readonly maxTries: number }): Promise<TryResult>;
+  tryChallenge(attempt: {
+    readonly key: string;
+    readonly intentHash: string;
+    readonly maxTries: number;
+  }): Promise<TryResult>;
   /** Swaps the challenge for a grant for the same intent. Only one call can win. The keys share their {braced} part. */
-  passChallenge(pass: { readonly key: string; readonly grantKey: string; readonly grantMs: number }): Promise<boolean>;
+  passChallenge(pass: {
+    readonly key: string;
+    readonly grantKey: string;
+    readonly grantMs: number;
+  }): Promise<boolean>;
   /** Age in ms of the grant for this intent, or null. */
   grantAge(grant: { readonly key: string; readonly intentHash: string }): Promise<number | null>;
   /** If this intent got its grant less than `maxAgeMs` ago, deletes the grant and returns true. Only one call can win. */
-  redeemGrant(grant: { readonly key: string; readonly intentHash: string; readonly maxAgeMs: number }): Promise<boolean>;
+  redeemGrant(grant: {
+    readonly key: string;
+    readonly intentHash: string;
+    readonly maxAgeMs: number;
+  }): Promise<boolean>;
 }

@@ -23,7 +23,9 @@ export function remoteIssuer({ ...options }: RemoteIssuerOptions): ChallengePort
     return yes;
   };
   return {
-    issue: ({ challenge, signals, expiresInMs }) => ask('issue', { ...challenge, signals, expiresInMs }, 'sent'),
-    verify: ({ challenge, signals, answer }) => ask('verify', { ...challenge, signals, answer }, 'verified'),
+    issue: ({ challenge, signals, expiresInMs }) =>
+      ask('issue', { ...challenge, signals, expiresInMs }, 'sent'),
+    verify: ({ challenge, signals, answer }) =>
+      ask('verify', { ...challenge, signals, answer }, 'verified'),
   };
 }

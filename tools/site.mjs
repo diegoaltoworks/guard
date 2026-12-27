@@ -12,24 +12,139 @@ const REPO = 'https://github.com/diegoaltoworks/guard';
 /** Files that are not pages open on GitHub. `--local` leaves them as plain text. */
 const local = process.argv.includes('--local');
 const G = [
-  ['Start', ['README.md', ...['getting-started', 'how-it-works', 'strategies-and-limits', 'escalation'].map((x) => `docs/${x}.md`)]],
-  ['Guides', ['README', 'choose-a-flow', 'protect-a-write', 'protect-an-email-change', 'protect-a-login-or-lookup', 'choose-what-to-pass', 'work-without-a-challenge', 'build-the-client', 'handle-every-flow', 'carry-the-challenge', 'change-rules-live', 'vary-rules-by-request', 'run-guard-as-a-service', 'run-several-copies', 'write-a-challenge', 'local-issuer-remote-delivery', 'remote-issuer', 'write-a-storage-adapter', 'use-rate-limiter-flexible'].map((x) => `docs/guides/${x}.md`)],
-  ['Reference', ['README', 'api', 'configuration', 'storage', 'challenges', 'guard-service', 'adapters', 'metrics', 'types', 'every-path', 'glossary'].map((x) => `docs/reference/${x}.md`)],
-  ['Example code', ['quickstart', 'change-email', 'login', 'order', 'server', 'client', 'own-challenge', 'remote-services', 'guard-service', 'registry', 'env'].map((x) => `examples/${x}.ts`)],
-  ['Project', ['SECURITY.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'src/README.md', 'docs/README.md', 'docs/decisions/README.md', ...readdirSync(R + 'docs/decisions').filter((f) => f !== 'README.md').sort().map((f) => 'docs/decisions/' + f)]],
+  [
+    'Start',
+    [
+      'README.md',
+      ...['getting-started', 'how-it-works', 'strategies-and-limits', 'escalation'].map(
+        (x) => `docs/${x}.md`,
+      ),
+    ],
+  ],
+  [
+    'Guides',
+    [
+      'README',
+      'choose-a-flow',
+      'protect-a-write',
+      'protect-an-email-change',
+      'protect-a-login-or-lookup',
+      'choose-what-to-pass',
+      'work-without-a-challenge',
+      'build-the-client',
+      'handle-every-flow',
+      'carry-the-challenge',
+      'change-rules-live',
+      'vary-rules-by-request',
+      'run-guard-as-a-service',
+      'run-several-copies',
+      'write-a-challenge',
+      'local-issuer-remote-delivery',
+      'remote-issuer',
+      'write-a-storage-adapter',
+      'use-rate-limiter-flexible',
+    ].map((x) => `docs/guides/${x}.md`),
+  ],
+  [
+    'Reference',
+    [
+      'README',
+      'api',
+      'configuration',
+      'storage',
+      'challenges',
+      'guard-service',
+      'adapters',
+      'metrics',
+      'types',
+      'every-path',
+      'glossary',
+    ].map((x) => `docs/reference/${x}.md`),
+  ],
+  [
+    'Example code',
+    [
+      'quickstart',
+      'change-email',
+      'login',
+      'order',
+      'server',
+      'client',
+      'own-challenge',
+      'remote-services',
+      'guard-service',
+      'registry',
+      'env',
+    ].map((x) => `examples/${x}.ts`),
+  ],
+  [
+    'Project',
+    [
+      'SECURITY.md',
+      'CHANGELOG.md',
+      'CONTRIBUTING.md',
+      'src/README.md',
+      'docs/README.md',
+      'docs/decisions/README.md',
+      ...readdirSync(R + 'docs/decisions')
+        .filter((f) => f !== 'README.md')
+        .sort()
+        .map((f) => 'docs/decisions/' + f),
+    ],
+  ],
 ];
-const NAMES = { 'README.md': 'Overview', 'docs/README.md': 'All the documentation', 'docs/guides/README.md': 'All guides', 'docs/reference/README.md': 'All reference pages', 'docs/decisions/README.md': 'Decision records', 'src/README.md': 'Inside the source' };
-const id = (f) => ({ 'README.md': 'overview', 'docs/README.md': 'docs', 'docs/guides/README.md': 'guides', 'docs/reference/README.md': 'reference', 'docs/decisions/README.md': 'decisions', 'src/README.md': 'source' }[f]
-  ?? (f.startsWith('examples/') ? 'example-' : f.includes('/decisions/') ? 'decision-' : f.includes('/reference/') ? 'ref-' : '') + f.split('/').pop().replace(/\.\w+$/, '').toLowerCase());
+const NAMES = {
+  'README.md': 'Overview',
+  'docs/README.md': 'All the documentation',
+  'docs/guides/README.md': 'All guides',
+  'docs/reference/README.md': 'All reference pages',
+  'docs/decisions/README.md': 'Decision records',
+  'src/README.md': 'Inside the source',
+};
+const id = (f) =>
+  ({
+    'README.md': 'overview',
+    'docs/README.md': 'docs',
+    'docs/guides/README.md': 'guides',
+    'docs/reference/README.md': 'reference',
+    'docs/decisions/README.md': 'decisions',
+    'src/README.md': 'source',
+  })[f] ??
+  (f.startsWith('examples/')
+    ? 'example-'
+    : f.includes('/decisions/')
+      ? 'decision-'
+      : f.includes('/reference/')
+        ? 'ref-'
+        : '') +
+    f
+      .split('/')
+      .pop()
+      .replace(/\.\w+$/, '')
+      .toLowerCase();
 const all = G.flatMap((g) => g[1]);
-const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const slug = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
+const esc = (s) =>
+  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const slug = (s) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .replace(/\s/g, '-');
 const safe = (s) => s.replace(/^-+/, '');
 const svg = (f) => 'data:image/svg+xml;base64,' + readFileSync(f).toString('base64');
 function page(f) {
-  const text = readFileSync(R + f, 'utf8').replace(/<p align="center">\s*<img[^>]*assets\/brand[^>]*>\s*<\/p>\s*/g, '');
+  const text = readFileSync(R + f, 'utf8').replace(
+    /<p align="center">\s*<img[^>]*assets\/brand[^>]*>\s*<\/p>\s*/g,
+    '',
+  );
   const d = id(f);
-  if (f.endsWith('.ts')) return { d, title: f.split('/').pop(), html: `<h1>${f.split('/').pop()}</h1><pre><code>${esc(text)}</code></pre>`, words: text.split(/\s+/).length };
+  if (f.endsWith('.ts'))
+    return {
+      d,
+      title: f.split('/').pop(),
+      html: `<h1>${f.split('/').pop()}</h1><pre><code>${esc(text)}</code></pre>`,
+      words: text.split(/\s+/).length,
+    };
   let title = NAMES[f];
   const link = (h) => {
     if (/^(https?|mailto):/.test(h)) return h;
@@ -39,30 +154,74 @@ function page(f) {
     if (!all.includes(t)) return local ? null : `${REPO}/blob/main/${t}`;
     return '#' + id(t) + (a ? '--' + safe(a) : '');
   };
-  const m = new Marked({ gfm: true, renderer: {
-    heading({ tokens, depth, text: raw }) {
-      const plain = this.parser.parseInline(tokens).replace(/^[^\p{L}\p{N}<"`]+/u, '');
-      if (depth === 1) { title ??= plain.replace(/<[^>]+>/g, ''); return `<h1>${plain}</h1>`; }
-      return `<h${depth} id="${d}--${safe(slug(raw))}">${plain}</h${depth}>`;
+  const m = new Marked({
+    gfm: true,
+    renderer: {
+      heading({ tokens, depth, text: raw }) {
+        const plain = this.parser.parseInline(tokens).replace(/^[^\p{L}\p{N}<"`]+/u, '');
+        if (depth === 1) {
+          title ??= plain.replace(/<[^>]+>/g, '');
+          return `<h1>${plain}</h1>`;
+        }
+        return `<h${depth} id="${d}--${safe(slug(raw))}">${plain}</h${depth}>`;
+      },
+      link({ href, tokens }) {
+        const h = link(href);
+        const t = this.parser.parseInline(tokens);
+        return h ? `<a href="${esc(h)}">${t}</a>` : t;
+      },
+      code({ text }) {
+        return `<pre tabindex="0"><code>${esc(text)}</code></pre>`;
+      },
     },
-    link({ href, tokens }) { const h = link(href); const t = this.parser.parseInline(tokens); return h ? `<a href="${esc(h)}">${t}</a>` : t; },
-    code({ text }) { return `<pre tabindex="0"><code>${esc(text)}</code></pre>`; },
-  } });
+  });
   let html = m.parse(text);
-  html = html.replace(/<p><img src="[^"]*diagrams\/png\/overview-(\w+)\.png" alt="([^"]*)"><\/p>/g, (_, n, alt) =>
-    `<figure><div class="scroll" tabindex="0"><img class="l" alt="${alt}" src="${svg(R + `assets/diagrams/${n}-light.svg`)}"><img class="d" alt="${alt}" src="${svg(R + `assets/diagrams/${n}-dark.svg`)}"></div><figcaption>Swipe sideways to see it all</figcaption></figure>`);
-  html = html.replace(/<table>([\s\S]*?)<\/table>/g, (t) => ((t.match(/<th[ >]/g) ?? []).length > 2 ? t.replace('<table>', '<table class="stack">') : t));
-  html = html.replace(/<p><img src="[^"]*assets\/paths\/([^"]+)" alt="([^"]*)"><\/p>/g, (_, n, alt) =>
-    `<figure class="map"><div class="scroll"><button aria-label="Zoom: ${alt}"><img loading="lazy" width="1360" height="1560" alt="${alt}" src="paths/${n}"></button></div><small>Tap to zoom, tap again to fit</small></figure>`);
-  if (f.includes('every-path')) { let jump = ''; for (const m of html.matchAll(/<h([23]) id="([^"]+)">(.*?)<\/h/g)) jump += m[1] === '2' ? `${jump ? '</ul>' : ''}<p><b>${m[3]}</b></p><ul>` : `<li><a href="#${m[2]}">${m[3]}</a></li>`; html = html.replace(/<h2 /, `<details open><summary><b>Jump to a path</b></summary>${jump}</ul></details><h2 `); }
-  html = html.replace(/(<a [^>]*>)?<img [^>]*src="https?:[^>]*>(<\/a>)?/g, '').replace(/<p>\s*<\/p>/g, '');
+  html = html.replace(
+    /<p><img src="[^"]*diagrams\/png\/overview-(\w+)\.png" alt="([^"]*)"><\/p>/g,
+    (_, n, alt) =>
+      `<figure><div class="scroll" tabindex="0"><img class="l" alt="${alt}" src="${svg(R + `assets/diagrams/${n}-light.svg`)}"><img class="d" alt="${alt}" src="${svg(R + `assets/diagrams/${n}-dark.svg`)}"></div><figcaption>Swipe sideways to see it all</figcaption></figure>`,
+  );
+  html = html.replace(/<table>([\s\S]*?)<\/table>/g, (t) =>
+    (t.match(/<th[ >]/g) ?? []).length > 2 ? t.replace('<table>', '<table class="stack">') : t,
+  );
+  html = html.replace(
+    /<p><img src="[^"]*assets\/paths\/([^"]+)" alt="([^"]*)"><\/p>/g,
+    (_, n, alt) =>
+      `<figure class="map"><div class="scroll"><button aria-label="Zoom: ${alt}"><img loading="lazy" width="1360" height="1560" alt="${alt}" src="paths/${n}"></button></div><small>Tap to zoom, tap again to fit</small></figure>`,
+  );
+  if (f.includes('every-path')) {
+    let jump = '';
+    for (const m of html.matchAll(/<h([23]) id="([^"]+)">(.*?)<\/h/g))
+      jump +=
+        m[1] === '2'
+          ? `${jump ? '</ul>' : ''}<p><b>${m[3]}</b></p><ul>`
+          : `<li><a href="#${m[2]}">${m[3]}</a></li>`;
+    html = html.replace(
+      /<h2 /,
+      `<details open><summary><b>Jump to a path</b></summary>${jump}</ul></details><h2 `,
+    );
+  }
+  html = html
+    .replace(/(<a [^>]*>)?<img [^>]*src="https?:[^>]*>(<\/a>)?/g, '')
+    .replace(/<p>\s*<\/p>/g, '');
   return { d, title: title ?? f, html, words: text.split(/\s+/).length };
 }
 const P = Object.fromEntries(all.map((f) => [f, page(f)]));
 const min = (w) => Math.max(1, Math.round(w / 220)) + ' min';
-const toc = G.map(([g, fs]) => `<section><h2>${g}</h2><ul>${fs.map((f) => `<li><a href="#${P[f].d}"><span>${P[f].title}</span><small>${min(P[f].words)}</small></a></li>`).join('')}</ul></section>`).join('');
-const arts = all.map((f, i) => { const n = P[all[i + 1]]; return `<article id="${P[f].d}" data-title="${esc(P[f].title.replace(/&\w+;/g, ''))}">${P[f].html}<nav>${n ? `<a class="next" href="#${n.d}">Next: ${n.title}</a>` : ''}<a href="#contents">All pages</a></nav></article>`; }).join('\n');
-const fonts = [...[400, 600, 700, 800, 900].map((w) => ['Overpass', 'overpass', w]), ...[400, 600].map((w) => ['Overpass Mono', 'overpass-mono', w])];
+const toc = G.map(
+  ([g, fs]) =>
+    `<section><h2>${g}</h2><ul>${fs.map((f) => `<li><a href="#${P[f].d}"><span>${P[f].title}</span><small>${min(P[f].words)}</small></a></li>`).join('')}</ul></section>`,
+).join('');
+const arts = all
+  .map((f, i) => {
+    const n = P[all[i + 1]];
+    return `<article id="${P[f].d}" data-title="${esc(P[f].title.replace(/&\w+;/g, ''))}">${P[f].html}<nav>${n ? `<a class="next" href="#${n.d}">Next: ${n.title}</a>` : ''}<a href="#contents">All pages</a></nav></article>`;
+  })
+  .join('\n');
+const fonts = [
+  ...[400, 600, 700, 800, 900].map((w) => ['Overpass', 'overpass', w]),
+  ...[400, 600].map((w) => ['Overpass Mono', 'overpass-mono', w]),
+];
 const out = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Guard docs</title>
 <meta name="claude:search" content="The documentation for Guard, a TypeScript package that decides whether an action may run. A contents page links to guides, concepts, reference, example code and decision records, and a map of every decision path, each opened as its own page for reading on a phone. Yellow and black road-sign look. Also called a docs site, manual or handbook.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -121,14 +280,24 @@ for (const dir of ['paths', 'fonts']) mkdirSync(join(OUT, dir), { recursive: tru
 writeFileSync(join(OUT, 'index.html'), out);
 writeFileSync(join(OUT, '.nojekyll'), '');
 cpSync(join(R, 'assets/paths'), join(OUT, 'paths'), { recursive: true });
-for (const f of ['icon.svg', 'icon-32.png', 'icon-180.png', 'social.png']) cpSync(join(R, 'assets/brand', f), join(OUT, f));
-for (const [, file, weight] of fonts) cpSync(join(R, `node_modules/@fontsource/${file}/files/${file}-latin-${weight}-normal.woff2`), join(OUT, `fonts/${file}-latin-${weight}-normal.woff2`));
+for (const f of ['icon.svg', 'icon-32.png', 'icon-180.png', 'social.png'])
+  cpSync(join(R, 'assets/brand', f), join(OUT, f));
+for (const [, file, weight] of fonts)
+  cpSync(
+    join(R, `node_modules/@fontsource/${file}/files/${file}-latin-${weight}-normal.woff2`),
+    join(OUT, `fonts/${file}-latin-${weight}-normal.woff2`),
+  );
 
 // A link to a page that isn't there, or a page nobody listed, should stop the build.
 const ids = new Set([...out.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
 const missing = [
   ...[...out.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]).filter((h) => !ids.has(h)),
-  ...readdirSync(R + 'docs', { recursive: true }).filter((f) => f.endsWith('.md') && !all.includes('docs/' + f)),
+  ...readdirSync(R + 'docs', { recursive: true }).filter(
+    (f) => f.endsWith('.md') && !all.includes('docs/' + f),
+  ),
 ];
-if (missing.length) { console.error('missing:', missing); process.exit(1); }
+if (missing.length) {
+  console.error('missing:', missing);
+  process.exit(1);
+}
 console.log(`${all.length} pages in _site`);

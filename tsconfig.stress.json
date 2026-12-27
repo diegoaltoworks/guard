@@ -5,8 +5,5 @@
     "outDir": ".stress-build",
     "declaration": false
   },
-  "include": [
-    "src",
-    "stress"
-  ]
+  "include": ["src", "stress"]
 }

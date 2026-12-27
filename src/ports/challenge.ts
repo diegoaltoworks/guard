@@ -17,9 +17,17 @@ export interface ChallengePort {
    * is nobody to ask, or if the details in `metadata` are wrong. Throw if sending fails.
    * No answer to the challenge is right until this has answered true.
    */
-  issue(what: { readonly challenge: IssuedChallenge; readonly signals: Readonly<Signals>; readonly expiresInMs: number }): Promise<boolean>;
+  issue(what: {
+    readonly challenge: IssuedChallenge;
+    readonly signals: Readonly<Signals>;
+    readonly expiresInMs: number;
+  }): Promise<boolean>;
   /** True only if `answer` is right for this exact challenge. Throw if you can't tell. */
-  verify(what: { readonly challenge: IssuedChallenge; readonly signals: Readonly<Signals>; readonly answer: string }): Promise<boolean>;
+  verify(what: {
+    readonly challenge: IssuedChallenge;
+    readonly signals: Readonly<Signals>;
+    readonly answer: string;
+  }): Promise<boolean>;
 }
 
 interface AnyChallenge {
@@ -29,10 +37,12 @@ interface AnyChallenge {
 }
 
 /** Check `action` first, and `metadata` is then exactly what you declared for it. */
-export type IssuedChallenge<A extends string = ActionName> = A extends string ? AnyChallenge & {
-  readonly action: A;
-  /** The kind of thing, e.g. "account". */
-  readonly resource: ResourceOf<A>;
-  /** Here so the message can say exactly what is being approved. */
-  readonly metadata: MetadataOf<A>;
-} : never;
+export type IssuedChallenge<A extends string = ActionName> = A extends string
+  ? AnyChallenge & {
+      readonly action: A;
+      /** The kind of thing, e.g. "account". */
+      readonly resource: ResourceOf<A>;
+      /** Here so the message can say exactly what is being approved. */
+      readonly metadata: MetadataOf<A>;
+    }
+  : never;

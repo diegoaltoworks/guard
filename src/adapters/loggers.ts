@@ -3,7 +3,10 @@ import type { LoggerPort, LogLevel } from '../ports/logger.js';
 const order: LogLevel[] = ['debug', 'info', 'warn', 'error'];
 
 /** One JSON object per line, to stdout by default. */
-export function jsonLogger({ level = 'info', write = ({ line }) => void process.stdout.write(`${line}\n`) }: {
+export function jsonLogger({
+  level = 'info',
+  write = ({ line }) => void process.stdout.write(`${line}\n`),
+}: {
   readonly level?: LogLevel;
   readonly write?: (what: { readonly line: string }) => void;
 } = {}): LoggerPort {
@@ -11,9 +14,26 @@ export function jsonLogger({ level = 'info', write = ({ line }) => void process.
     log({ level: at, message, fields }) {
       if (order.indexOf(at) < order.indexOf(level)) return;
       const { error, ...rest } = fields;
-      const cause = error === undefined ? {}
-        : { error: error instanceof Error ? { name: error.name, message: error.message } : typeof error === 'string' ? error : JSON.stringify(error) };
-      write({ line: JSON.stringify({ time: new Date().toISOString(), level: at, message, ...rest, ...cause }) });
+      const cause =
+        error === undefined
+          ? {}
+          : {
+              error:
+                error instanceof Error
+                  ? { name: error.name, message: error.message }
+                  : typeof error === 'string'
+                    ? error
+                    : JSON.stringify(error),
+            };
+      write({
+        line: JSON.stringify({
+          time: new Date().toISOString(),
+          level: at,
+          message,
+          ...rest,
+          ...cause,
+        }),
+      });
     },
   };
 }
@@ -22,7 +42,11 @@ export function jsonLogger({ level = 'info', write = ({ line }) => void process.
 type PinoMethod = (fields: Record<string, unknown>, message: string) => void;
 
 /** Adapter for pino, and others called as `logger.info(fields, message)`. */
-export function fromPino({ logger }: { readonly logger: Readonly<Record<LogLevel, PinoMethod>> }): LoggerPort {
+export function fromPino({
+  logger,
+}: {
+  readonly logger: Readonly<Record<LogLevel, PinoMethod>>;
+}): LoggerPort {
   return {
     log({ level, message, fields: { error, ...fields } }) {
       // pino formats errors under `err`.

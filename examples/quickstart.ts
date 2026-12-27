@@ -16,7 +16,10 @@ const guard = createGuard({
       challenge: {
         by: localIssuer({
           secret: 'replace-with-32-other-characters!!!',
-          send: async ({ code }) => { inbox = code; return true; },
+          send: async ({ code }) => {
+            inbox = code;
+            return true;
+          },
         }),
       },
     },
@@ -36,8 +39,15 @@ console.log('request', asked);
 if (!asked.challenge) throw new Error('It should have asked for a code');
 const { challenge } = asked; // the caller sends this back, with the answer
 
-console.log('respond', await guard.respond({ intent, signals, challenge: { ...challenge, answer: 'wrong' } }));
-const answered = await guard.respond({ intent, signals, challenge: { ...challenge, answer: inbox } });
+console.log(
+  'respond',
+  await guard.respond({ intent, signals, challenge: { ...challenge, answer: 'wrong' } }),
+);
+const answered = await guard.respond({
+  intent,
+  signals,
+  challenge: { ...challenge, answer: inbox },
+});
 console.log('respond', answered);
 const { grant } = answered; // pass this to the service that acts
 

@@ -6,12 +6,12 @@ There are adapters for memory, Redis, Postgres, MySQL, MongoDB, DynamoDB and SQL
 
 It must be able to **change one record while nobody else can**. That is what makes a limit exact, and a grant work once.
 
-| Your store can | Write |
-|---|---|
-| Lock a record, or run a transaction that does | [`update`](#lock-a-record) |
-| Refuse to overwrite a record that has changed since you read it | [`read` and `save`](#refuse-to-overwrite) |
-| Only read and write, as a plain cache does | **It won't do.** Two calls at once would both be allowed |
-| Answer with old data, and nothing newer | **It won't do** |
+| Your store can                                                  | Write                                                    |
+| --------------------------------------------------------------- | -------------------------------------------------------- |
+| Lock a record, or run a transaction that does                   | [`update`](#lock-a-record)                               |
+| Refuse to overwrite a record that has changed since you read it | [`read` and `save`](#refuse-to-overwrite)                |
+| Only read and write, as a plain cache does                      | **It won't do.** Two calls at once would both be allowed |
+| Answer with old data, and nothing newer                         | **It won't do**                                          |
 
 ## Lock a record
 
@@ -21,11 +21,12 @@ It must be able to **change one record while nobody else can**. That is what mak
 import { storageFrom } from '@diegoaltoworks/guard/storage';
 
 const storage = storageFrom({
-  update: ({ id, change }) => myStore.locked(id, async (record) => {
-    const { result, text, expiresAt } = change({ text: record.text, now: Date.now() });
-    if (text !== undefined) await record.write({ text, expiresAt });
-    return result;
-  }),
+  update: ({ id, change }) =>
+    myStore.locked(id, async (record) => {
+      const { result, text, expiresAt } = change({ text: record.text, now: Date.now() });
+      if (text !== undefined) await record.write({ text, expiresAt });
+      return result;
+    }),
 });
 ```
 
@@ -47,7 +48,8 @@ const storage = storageFrom({
     // The latest one, never a copy that may be behind
     read: ({ id }) => myStore.get(id),
     // Only if the version is still `was`, or if there is none when `was` is undefined. False if not
-    save: ({ id, was, text, version, expiresAt }) => myStore.putIf({ id, was, text, version, expiresAt }),
+    save: ({ id, was, text, version, expiresAt }) =>
+      myStore.putIf({ id, was, text, version, expiresAt }),
   }),
 });
 ```

@@ -16,11 +16,17 @@ function setup(more: Partial<Strategy> = {}, storage: StoragePort = memoryStorag
   const by = localIssuer({ secret, send: async ({ code }) => sent.push(code) > 0 });
   const strategy = { level: 'sensitive', limits, challenge: { by }, ...more } as Strategy;
   const guard = createGuard({
-    storage, secret, strategies: { change: strategy },
-    onEvent: ({ event }: { event: GuardEvent }) => { if (!event.step) calls.push(event.call); },
+    storage,
+    secret,
+    strategies: { change: strategy },
+    onEvent: ({ event }: { event: GuardEvent }) => {
+      if (!event.step) calls.push(event.call);
+    },
   });
-  const run = (challenge?: RunArgs['challenge'], act: () => unknown = () => `write ${String(++writes)}`) =>
-    guard.run({ intent, signals: { ip: '1' }, challenge, act });
+  const run = (
+    challenge?: RunArgs['challenge'],
+    act: () => unknown = () => `write ${String(++writes)}`,
+  ) => guard.run({ intent, signals: { ip: '1' }, challenge, act });
   return { guard, run, sent, calls, writes: () => writes };
 }
 
@@ -32,7 +38,10 @@ describe('run', () => {
     assert.deepEqual([rest, t.writes()], [{ allowed: false }, 0]);
     assert.deepEqual(await t.run({ ...challenge, answer: 'nope' }), { allowed: false, challenge });
     assert.equal(t.writes(), 0);
-    assert.deepEqual(await t.run({ ...challenge, answer: t.sent[0]! }), { allowed: true, result: 'write 1' });
+    assert.deepEqual(await t.run({ ...challenge, answer: t.sent[0]! }), {
+      allowed: true,
+      result: 'write 1',
+    });
     assert.deepEqual(await t.run({ ...challenge, answer: t.sent[0]! }), { allowed: false });
     assert.equal(t.writes(), 1);
     assert.deepEqual(t.calls, ['request', 'respond', 'respond', 'redeem', 'respond']);
@@ -74,9 +83,17 @@ describe('run', () => {
     assert.equal(full.writes(), 1);
     const closed = setup({ mode: 'closed' });
     assert.deepEqual([await closed.run(), closed.writes()], [{ allowed: false }, 0]);
-    const broken = new Proxy({} as StoragePort, { get: () => async () => { throw new Error('down'); } });
+    const broken = new Proxy({} as StoragePort, {
+      get: () => async () => {
+        throw new Error('down');
+      },
+    });
     const down = setup({ level: 'open', onStorageError: 'allowed' }, broken);
-    assert.deepEqual([await down.run(), down.writes()], [{ allowed: false }, 0], 'redeem always refuses when it cannot check');
+    assert.deepEqual(
+      [await down.run(), down.writes()],
+      [{ allowed: false }, 0],
+      'redeem always refuses when it cannot check',
+    );
   });
 
   it('gives back what act returned, and only when it ran', async () => {
@@ -85,7 +102,7 @@ describe('run', () => {
     const saved = await go(async () => ({ id: 7 }));
     assert.equal(saved.allowed && saved.result.id, 7);
     assert.deepEqual(await go(() => undefined), { allowed: true, result: undefined });
-    assert.equal('result' in await go(() => 'never'), false);
+    assert.equal('result' in (await go(() => 'never')), false);
   });
 
   it('waits for the act, and passes on its error with the grant used', async () => {
@@ -93,7 +110,12 @@ describe('run', () => {
     const { challenge } = await t.run();
     assert.ok(challenge);
     const answered = { ...challenge, answer: t.sent[0]! };
-    await assert.rejects(t.run(answered, async () => { throw new Error('database'); }), /database/);
+    await assert.rejects(
+      t.run(answered, async () => {
+        throw new Error('database');
+      }),
+      /database/,
+    );
     assert.equal((await t.run(answered)).allowed, false);
   });
 });

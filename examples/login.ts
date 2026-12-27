@@ -6,7 +6,10 @@ import { localIssuer } from '@diegoaltoworks/guard/local-issuer';
 import { fromIoredis, redisStorage } from '@diegoaltoworks/guard/redis';
 import { env } from './env.js';
 
-interface User { id: string; email: string }
+interface User {
+  id: string;
+  email: string;
+}
 /** Must take the same time whether or not the account exists. */
 declare function checkPassword(by: { username: string; password: string }): Promise<User | null>;
 declare function sendEmail(mail: { to: string; text: string }): Promise<void>;
@@ -21,9 +24,23 @@ const guard = createGuard({
         // One source, many accounts
         { per: 'ip', count: 'distinct', max: 30, window: '1h', onHit: 'escalate' },
         // Many sources, one account: ask for a code
-        { per: 'subject', count: 'failures', max: 5, window: '15m', onHit: 'protect', protectFor: '1h' },
+        {
+          per: 'subject',
+          count: 'failures',
+          max: 5,
+          window: '15m',
+          onHit: 'protect',
+          protectFor: '1h',
+        },
         // Many sources, many accounts
-        { per: 'action', count: 'failures', max: 1000, window: '5m', onHit: 'protect', protectFor: '15m' },
+        {
+          per: 'action',
+          count: 'failures',
+          max: 1000,
+          window: '5m',
+          onHit: 'protect',
+          protectFor: '15m',
+        },
       ],
       escalation: { ip: { steps: ['wait 30s', 'wait 5m', 'block 1h'] } },
       challenge: {
@@ -32,7 +49,10 @@ const guard = createGuard({
           // Only a correct password gets a code sent. The reply is the same either way.
           send: async ({ code, challenge }) => {
             if (challenge.action !== 'login') return false;
-            const user = await checkPassword({ username: challenge.subject, password: challenge.metadata.password });
+            const user = await checkPassword({
+              username: challenge.subject,
+              password: challenge.metadata.password,
+            });
             if (!user) return false;
             await sendEmail({ to: user.email, text: `Your login code is ${code}` });
             return true;
@@ -44,8 +64,16 @@ const guard = createGuard({
 });
 
 /** Pass `challenge` back, with its answer, when the user has typed a code. */
-export async function login({ signals, username, password, challenge }: {
-  signals: Signals; username: string; password: string; challenge?: AnsweredChallenge;
+export async function login({
+  signals,
+  username,
+  password,
+  challenge,
+}: {
+  signals: Signals;
+  username: string;
+  password: string;
+  challenge?: AnsweredChallenge;
 }) {
   const account = username.trim().toLowerCase();
   const intent: Intent<'login'> = {

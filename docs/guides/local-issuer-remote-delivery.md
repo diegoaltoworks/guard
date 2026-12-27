@@ -2,10 +2,10 @@
 
 Use this when a remote service has your users' addresses and sends the messages.
 
-| | |
-|---|---|
+|                                           |                                       |
+| ----------------------------------------- | ------------------------------------- |
 | **Local**, in the app that runs the guard | Makes the code, and checks the answer |
-| **Remote**, in the delivery service | Finds the address, and sends the code |
+| **Remote**, in the delivery service       | Finds the address, and sends the code |
 
 If the remote service should make and check the code too, see [Remote issuer](remote-issuer.md).
 
@@ -27,7 +27,13 @@ const local = localIssuer({
 `remoteDelivery` is a short function in [examples/remote-services.ts](../../examples/remote-services.ts). It posts this, and waits for the reply (step 7):
 
 ```json
-{ "resource": "account", "subject": "acc_1", "action": "changeEmail", "metadata": { "newEmail": "new@example.com", "sendBy": "sms" }, "code": "204913" }
+{
+  "resource": "account",
+  "subject": "acc_1",
+  "action": "changeEmail",
+  "metadata": { "newEmail": "new@example.com", "sendBy": "sms" },
+  "code": "204913"
+}
 ```
 
 The action and metadata let the message say what the code approves. `sendBy` is there if you [let the user choose how](write-a-challenge.md#let-the-user-choose-how).
@@ -45,11 +51,11 @@ return { sent: true }; // step 7
 
 There are three possible outcomes:
 
-| What happened | It replies | A sensitive action gets | The event says |
-|---|---|---|---|
-| The message provider accepted the message | `{ "sent": true }` | `challenge` | `challenge_issued` |
-| This user can't be sent a code | `{ "sent": false }` | Only `allowed: false` | `no_recipient` |
-| Something failed | An error, or no reply in time | Only `allowed: false` | `issue_error` |
+| What happened                             | It replies                    | A sensitive action gets | The event says     |
+| ----------------------------------------- | ----------------------------- | ----------------------- | ------------------ |
+| The message provider accepted the message | `{ "sent": true }`            | `challenge`             | `challenge_issued` |
+| This user can't be sent a code            | `{ "sent": false }`           | Only `allowed: false`   | `no_recipient`     |
+| Something failed                          | An error, or no reply in time | Only `allowed: false`   | `issue_error`      |
 
 - **Wait for the provider before you reply.** A message in a queue is not sent yet. No answer works until the guard has been told `true`.
 - **Accept calls only from the guard's app.** The guard limits how many codes are sent, and a direct call would skip those limits.
@@ -70,12 +76,12 @@ code = HMAC(CODE_SECRET, challenge id), as 6 digits
 
 To check an answer, `localIssuer` works the code out again and compares (step 13).
 
-| | Where it is |
-|---|---|
-| Code secret | On every server that calls `request` or `respond` for this action. The same value on each |
-| Challenge id | In the guard's storage. The client has it too, and it is useless without the secret |
-| Code | In the message, and in memory while it is sent or checked |
-| Intent, expiry and number of tries | In the guard's storage, under the challenge id |
+|                                    | Where it is                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------- |
+| Code secret                        | On every server that calls `request` or `respond` for this action. The same value on each |
+| Challenge id                       | In the guard's storage. The client has it too, and it is useless without the secret       |
+| Code                               | In the message, and in memory while it is sent or checked                                 |
+| Intent, expiry and number of tries | In the guard's storage, under the challenge id                                            |
 
 Each challenge has a random id, so each has its own code. Time plays no part in the code: it expires because the guard's record of the challenge does. That record also counts the tries, so nothing needs to be written against the code itself.
 

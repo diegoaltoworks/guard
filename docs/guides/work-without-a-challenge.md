@@ -6,12 +6,12 @@ Some systems have no way to reach the user: no address on file and no authentica
 
 ## What limits cover
 
-| Traffic | With limits alone |
-|---|---|
-| One source, many tries | Slowed, then blocked |
-| One source, many subjects | Slowed, then blocked |
-| Many sources | Capped across the whole action |
-| Correct details, within every limit | Allowed |
+| Traffic                             | With limits alone              |
+| ----------------------------------- | ------------------------------ |
+| One source, many tries              | Slowed, then blocked           |
+| One source, many subjects           | Slowed, then blocked           |
+| Many sources                        | Capped across the whole action |
+| Correct details, within every limit | Allowed                        |
 
 Limits control how often something happens. Confirming that the caller is the owner needs a challenge.
 

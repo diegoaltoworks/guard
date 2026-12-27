@@ -33,11 +33,11 @@ strategies: {
 
 ## A function or a promise
 
-| Write | It is worked out |
-|---|---|
-| A value | Once, and checked at startup |
-| A promise | Once, then fixed. If it fails, the action is refused until you restart |
-| A function | On every call: `request`, `respond`, `redeem` and `reportFailure` |
+| Write      | It is worked out                                                       |
+| ---------- | ---------------------------------------------------------------------- |
+| A value    | Once, and checked at startup                                           |
+| A promise  | Once, then fixed. If it fails, the action is refused until you restart |
+| A function | On every call: `request`, `respond`, `redeem` and `reportFailure`      |
 
 For something loaded at startup, await it before `createGuard`. A mistake then stops the app, not a user.
 

@@ -4,12 +4,12 @@ You can change any part of an action's rules from your flag service, without a d
 
 ## Start with a mode
 
-| `mode` | What happens | Use it to |
-|---|---|---|
-| `enforce` | The rules apply | Run normally. The default |
-| `observe` | Everyone gets through. Events say what would have happened | Try limits on real traffic |
-| `off` | Everyone gets through. Nothing is checked | Take the guard out of the way |
-| `closed` | Everyone is refused | Stop an action at once |
+| `mode`    | What happens                                               | Use it to                     |
+| --------- | ---------------------------------------------------------- | ----------------------------- |
+| `enforce` | The rules apply                                            | Run normally. The default     |
+| `observe` | Everyone gets through. Events say what would have happened | Try limits on real traffic    |
+| `off`     | Everyone gets through. Nothing is checked                  | Take the guard out of the way |
+| `closed`  | Everyone is refused                                        | Stop an action at once        |
 
 Go from `observe` to `enforce`, one action at a time. Observing keeps its own state, so its blocks and strikes never touch a strategy that enforces.
 
@@ -23,13 +23,16 @@ Keep safe defaults in code. Let a flag replace any field.
 const guard = createGuard({
   // ...
   challenges: { emailCode, smsCode },
-  strategies: openFeatureStrategies({ defaults: {
+  strategies: openFeatureStrategies({
+    defaults: {
       changeEmail: {
         level: 'sensitive',
         limits: [{ per: 'device', max: 5, window: '1h' }],
         challenge: { by: 'emailCode' },
       },
-    }, client: OpenFeature.getClient() }),
+    },
+    client: OpenFeature.getClient(),
+  }),
 });
 ```
 

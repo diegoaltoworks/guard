@@ -2,12 +2,12 @@
 
 Storage holds the counts, blocks, challenges and grants. You pass a client you already have, and the adapter does the rest.
 
-| You run | Use |
-|---|---|
-| One process, or tests | `memoryStorage` |
-| Several servers | `redisStorage`, unless you have a reason not to |
-| Several servers, with no Redis | `postgresStorage`, `mysqlStorage`, `mongoStorage` or `dynamoStorage` |
-| Several processes on one machine | `sqliteStorage` |
+| You run                          | Use                                                                  |
+| -------------------------------- | -------------------------------------------------------------------- |
+| One process, or tests            | `memoryStorage`                                                      |
+| Several servers                  | `redisStorage`, unless you have a reason not to                      |
+| Several servers, with no Redis   | `postgresStorage`, `mysqlStorage`, `mongoStorage` or `dynamoStorage` |
+| Several processes on one machine | `sqliteStorage`                                                      |
 
 For any other store, [write an adapter](../guides/write-a-storage-adapter.md).
 
@@ -55,7 +55,10 @@ CREATE TABLE guard_state (id varchar(191) PRIMARY KEY, state longtext, expires_a
 ```
 
 ```ts
-const storage = mysqlStorage({ pool: mysql.createPool({ uri, connectTimeout: 1000 }), timeoutMs: 1000 });
+const storage = mysqlStorage({
+  pool: mysql.createPool({ uri, connectTimeout: 1000 }),
+  timeoutMs: 1000,
+});
 ```
 
 ### MongoDB
@@ -63,7 +66,11 @@ const storage = mysqlStorage({ pool: mysql.createPool({ uri, connectTimeout: 100
 Pass a collection from `mongodb`. Every write waits for a majority of servers, so a failover doesn't lose it:
 
 ```ts
-const client = new MongoClient(uri, { socketTimeoutMS: 1000, connectTimeoutMS: 1000, serverSelectionTimeoutMS: 1000 });
+const client = new MongoClient(uri, {
+  socketTimeoutMS: 1000,
+  connectTimeoutMS: 1000,
+  serverSelectionTimeoutMS: 1000,
+});
 const collection = client.db().collection<GuardRecord>('guard_state');
 await collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }); // once, in a migration
 const storage = mongoStorage({ collection });
@@ -74,7 +81,9 @@ const storage = mongoStorage({ collection });
 Pass a client from `@aws-sdk/client-dynamodb`. The table's partition key is `id`, a string. Turn on time to live for `expiresAt`:
 
 ```ts
-const client = new DynamoDB({ requestHandler: { requestTimeout: 1000, connectionTimeout: 1000, throwOnRequestTimeout: true } });
+const client = new DynamoDB({
+  requestHandler: { requestTimeout: 1000, connectionTimeout: 1000, throwOnRequestTimeout: true },
+});
 const storage = dynamoStorage({ client });
 ```
 

@@ -9,7 +9,9 @@ import type { CodeStore, StoredCodeOptions } from './stored-code.js';
 const SWEEP_MS = 60_000;
 
 /** State lives in this process: not shared between servers, lost on restart. */
-export function memoryStorage({ now = Date.now }: { readonly now?: () => number } = {}): StoragePort {
+export function memoryStorage({
+  now = Date.now,
+}: { readonly now?: () => number } = {}): StoragePort {
   const rows = new Map<string, RowState>();
   let sweepAt = now() + SWEEP_MS;
   /** Without this, rows that are never read again would pile up. */
@@ -22,12 +24,17 @@ export function memoryStorage({ now = Date.now }: { readonly now?: () => number 
     const at = now();
     sweep(at);
     const state = rows.get(id) ?? emptyRow();
-    return change(state, at, () => { rows.set(id, state); });
+    return change(state, at, () => {
+      rows.set(id, state);
+    });
   });
 }
 
 /** Codes kept in this process: not shared between servers, lost on restart. */
-export function memoryChallenge({ send, generate }: Pick<StoredCodeOptions, 'send' | 'generate'>): ChallengePort {
+export function memoryChallenge({
+  send,
+  generate,
+}: Pick<StoredCodeOptions, 'send' | 'generate'>): ChallengePort {
   const codes = new Map<string, { codeHash: string; expiresAt: Date }>();
   let sweepAt = Date.now() + SWEEP_MS;
   const store: CodeStore = {
@@ -40,8 +47,15 @@ export function memoryChallenge({ send, generate }: Pick<StoredCodeOptions, 'sen
       codes.set(id, { codeHash, expiresAt });
     },
     find: async ({ id }) => codes.get(id),
-    async remove({ id }) { codes.delete(id); },
+    async remove({ id }) {
+      codes.delete(id);
+    },
   };
   // The codes don't outlive the process, so neither does the secret.
-  return storedCode({ store, secret: randomBytes(32).toString('hex'), send, ...(generate && { generate }) });
+  return storedCode({
+    store,
+    secret: randomBytes(32).toString('hex'),
+    send,
+    ...(generate && { generate }),
+  });
 }

@@ -13,11 +13,21 @@ import type { GuardEvent } from '../src/index.js';
 const make = (limiter: FlexibleLimiter) => {
   const events: GuardEvent[] = [];
   const guard = createGuard({
-    storage: memoryStorage(), secret: 'x'.repeat(32),
-    strategies: { open: { level: 'open', limits: [{ per: 'ip', limiter: fromRateLimiterFlexible({ limiter }) }] } },
+    storage: memoryStorage(),
+    secret: 'x'.repeat(32),
+    strategies: {
+      open: {
+        level: 'open',
+        limits: [{ per: 'ip', limiter: fromRateLimiterFlexible({ limiter }) }],
+      },
+    },
     onEvent: ({ event }) => void (event.step || events.push(event)),
   });
-  const go = () => guard.request({ intent: { action: 'open', resource: 'order', subject: 'r' }, signals: { ip: '1' } });
+  const go = () =>
+    guard.request({
+      intent: { action: 'open', resource: 'order', subject: 'r' },
+      signals: { ip: '1' },
+    });
   return { go, events };
 };
 const backends: [string, () => FlexibleLimiter][] = [
@@ -26,7 +36,10 @@ const backends: [string, () => FlexibleLimiter][] = [
 if (process.env.REDIS_URL) {
   const storeClient = new Redis(process.env.REDIS_URL);
   after(() => storeClient.disconnect());
-  backends.push(['redis', () => new RateLimiterRedis({ storeClient, points: 5, duration: 60, keyPrefix: randomUUID() })]);
+  backends.push([
+    'redis',
+    () => new RateLimiterRedis({ storeClient, points: 5, duration: 60, keyPrefix: randomUUID() }),
+  ]);
 }
 
 describe('rate-limiter-flexible as a limit', () => {
@@ -37,24 +50,43 @@ describe('rate-limiter-flexible as a limit', () => {
       assert.equal(results.filter((r) => r.allowed).length, 5);
       const failed = results.find((r) => !r.allowed)!;
       assert.equal(next(failed), 'wait');
-      assert.ok(failed.retryAfter !== undefined && failed.retryAfter > 50 && failed.retryAfter <= 60);
+      assert.ok(
+        failed.retryAfter !== undefined && failed.retryAfter > 50 && failed.retryAfter <= 60,
+      );
       assert.equal(events.filter((e) => e.detail === 'external_limit').length, 25);
     });
   }
 
   it('can escalate', async () => {
-    const limiter = fromRateLimiterFlexible({ limiter: new RateLimiterMemory({ points: 1, duration: 60 }) });
-    const guard = createGuard({
-      storage: memoryStorage(), secret: 'x'.repeat(32),
-      strategies: { open: { level: 'open', limits: [{ per: 'ip', limiter, onHit: 'escalate' }], escalation: { ip: { steps: ['block 1h'] } } } },
+    const limiter = fromRateLimiterFlexible({
+      limiter: new RateLimiterMemory({ points: 1, duration: 60 }),
     });
-    const go = () => guard.request({ intent: { action: 'open', resource: 'order', subject: 'r' }, signals: { ip: '1' } });
+    const guard = createGuard({
+      storage: memoryStorage(),
+      secret: 'x'.repeat(32),
+      strategies: {
+        open: {
+          level: 'open',
+          limits: [{ per: 'ip', limiter, onHit: 'escalate' }],
+          escalation: { ip: { steps: ['block 1h'] } },
+        },
+      },
+    });
+    const go = () =>
+      guard.request({
+        intent: { action: 'open', resource: 'order', subject: 'r' },
+        signals: { ip: '1' },
+      });
     await go();
     assert.equal((await go()).retryAfter, 3600);
   });
 
   it('treats a store failure as an error, not as over the limit', async () => {
-    const { go, events } = make({ consume: async () => { throw new Error('down'); } });
+    const { go, events } = make({
+      consume: async () => {
+        throw new Error('down');
+      },
+    });
     assert.deepEqual(await go(), { allowed: false });
     assert.equal(events[0]!.outcome, 'error');
   });

@@ -21,7 +21,8 @@ Each change needs a code, sent to the address already on the account. The new ad
 ```ts
 const metadata = { newEmail };
 
-if (!(await guard.respond({ intent: { ...intent, metadata }, signals, challenge })).allowed) return refuse(); // step 3
+if (!(await guard.respond({ intent: { ...intent, metadata }, signals, challenge })).allowed)
+  return refuse(); // step 3
 await emailQueue.add({ id: changeId, accountId: account.id, newEmail }); // step 5
 ```
 

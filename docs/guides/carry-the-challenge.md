@@ -13,13 +13,13 @@ if (!answered.allowed) return answered;
 // Go ahead, once
 ```
 
-| | |
-|---|---|
-| Who makes it | The guard. A new random id for every challenge |
+|                   |                                                                            |
+| ----------------- | -------------------------------------------------------------------------- |
+| Who makes it      | The guard. A new random id for every challenge                             |
 | When there is one | Only when a code was asked for. An action that needs no code never has one |
-| What it proves | That this is the caller who asked. Not who they are |
-| How long it lasts | As long as the code, or until it is answered |
-| Is it secret? | Treat it as private. It is no use without the answer |
+| What it proves    | That this is the caller who asked. Not who they are                        |
+| How long it lasts | As long as the code, or until it is answered                               |
+| Is it secret?     | Treat it as private. It is no use without the answer                       |
 
 It is not a login session. The guard knows nothing about your logins, and never needs to.
 
@@ -72,12 +72,12 @@ In a call centre, the agent's screen holds the id and the code goes to the user.
 
 ## If it goes missing
 
-| What happens | Result |
-|---|---|
-| Asked again **with** the id, same intent | The same id, and no second code |
-| Asked again **without** it | A new code and a new id. Each code works only with its own |
-| Asked with the id, but a different intent | The old code ends. A new one is sent |
-| The id is made up, or has expired | Refused by `respond`. `request` starts afresh |
-| Another service needs the grant, and it is lost | A new code. The challenge ended when it was answered |
+| What happens                                    | Result                                                     |
+| ----------------------------------------------- | ---------------------------------------------------------- |
+| Asked again **with** the id, same intent        | The same id, and no second code                            |
+| Asked again **without** it                      | A new code and a new id. Each code works only with its own |
+| Asked with the id, but a different intent       | The old code ends. A new one is sent                       |
+| The id is made up, or has expired               | Refused by `respond`. `request` starts afresh              |
+| Another service needs the grant, and it is lost | A new code. The challenge ended when it was answered       |
 
 Without the id, the guard cannot tell that it is the same person. So a lost id costs one more code, and never any safety. It does use up part of [the caller's share of codes](../escalation.md#codes-are-shared-out).

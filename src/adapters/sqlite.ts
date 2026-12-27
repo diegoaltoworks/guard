@@ -7,7 +7,10 @@ import { storageFrom } from './storage.js';
 /** The part of a `DatabaseSync`, from "node:sqlite", that this adapter uses. */
 export interface SqliteDatabase {
   exec(sql: string): unknown;
-  prepare(sql: string): { get(...values: string[]): unknown; run(...values: (string | number | null)[]): unknown };
+  prepare(sql: string): {
+    get(...values: string[]): unknown;
+    run(...values: (string | number | null)[]): unknown;
+  };
 }
 /* eslint-enable no-restricted-syntax */
 
@@ -18,23 +21,36 @@ export interface SqliteDatabase {
  *
  * Give it a connection of its own, with a `busy_timeout` so that processes wait for each other.
  */
-export function sqliteStorage({ db, table = 'guard_state' }: { readonly db: SqliteDatabase; readonly table?: string }): StoragePort {
+export function sqliteStorage({
+  db,
+  table = 'guard_state',
+}: {
+  readonly db: SqliteDatabase;
+  readonly table?: string;
+}): StoragePort {
   const name = tableName(table);
   const read = db.prepare(`SELECT state FROM ${name} WHERE id = ?`);
-  const write = db.prepare(`INSERT OR REPLACE INTO ${name} (id, state, expires_at) VALUES (?, ?, ?)`);
-  return storageFrom({ update: async ({ id, change }) => {
-    // Lets one writer in at a time, across every process with the file open. Nothing here awaits, so nothing in this one can come between.
-    db.exec('BEGIN IMMEDIATE');
-    let done = false;
-    try {
-      const row = read.get(id);
-      const { result, text, expiresAt } = change({ text: isRecord(row) ? String(row['state']) : undefined, now: Date.now() });
-      if (text !== undefined) write.run(id, text, expiresAt);
-      db.exec('COMMIT');
-      done = true;
-      return result;
-    } finally {
-      if (!done) db.exec('ROLLBACK');
-    }
-  } });
+  const write = db.prepare(
+    `INSERT OR REPLACE INTO ${name} (id, state, expires_at) VALUES (?, ?, ?)`,
+  );
+  return storageFrom({
+    update: async ({ id, change }) => {
+      // Lets one writer in at a time, across every process with the file open. Nothing here awaits, so nothing in this one can come between.
+      db.exec('BEGIN IMMEDIATE');
+      let done = false;
+      try {
+        const row = read.get(id);
+        const { result, text, expiresAt } = change({
+          text: isRecord(row) ? String(row['state']) : undefined,
+          now: Date.now(),
+        });
+        if (text !== undefined) write.run(id, text, expiresAt);
+        db.exec('COMMIT');
+        done = true;
+        return result;
+      } finally {
+        if (!done) db.exec('ROLLBACK');
+      }
+    },
+  });
 }

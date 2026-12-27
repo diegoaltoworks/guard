@@ -13,24 +13,50 @@ export interface Remote {
 export class HttpError extends Error {
   override readonly name = 'HttpError';
   readonly status: number;
-  constructor({ status, name, path }: { readonly status: number; readonly name: string; readonly path: string }) {
+  constructor({
+    status,
+    name,
+    path,
+  }: {
+    readonly status: number;
+    readonly name: string;
+    readonly path: string;
+  }) {
     super(`${name} answered ${String(status)} to ${path}`);
     this.status = status;
   }
 }
 
 /** Posts JSON to one service, and reads its JSON reply. Never repeats a call: the first may have been received. */
-export function poster({ url, headers, timeoutMs = 5_000, allowHttp = false, name }: Remote & { readonly name: string }) {
+export function poster({
+  url,
+  headers,
+  timeoutMs = 5_000,
+  allowHttp = false,
+  name,
+}: Remote & { readonly name: string }) {
   const base = new URL(url);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname);
   if (base.protocol !== 'https:' && !((local || allowHttp) && base.protocol === 'http:')) {
     throw new Error(`${name} needs an https url`);
   }
   const root = base.href.replace(/\/+$/, '');
-  return async ({ path, body }: { readonly path: string; readonly body: unknown }): Promise<unknown> => {
+  return async ({
+    path,
+    body,
+  }: {
+    readonly path: string;
+    readonly body: unknown;
+  }): Promise<unknown> => {
     const signal = AbortSignal.timeout(timeoutMs);
     const late = new Promise<never>((_, reject) => {
-      signal.addEventListener('abort', () => { reject(new Error(`${name} took too long`)); }, { once: true });
+      signal.addEventListener(
+        'abort',
+        () => {
+          reject(new Error(`${name} took too long`));
+        },
+        { once: true },
+      );
     });
     const own = await Promise.race([headers?.(), late]);
     const response = await fetch(`${root}/${path}`, {

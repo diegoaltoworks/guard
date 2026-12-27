@@ -10,7 +10,10 @@ import type { Call } from './replica.js';
 import type { Target } from './databases.js';
 
 /** Runs every promise against one kind of store. */
-export function staysCorrect(name: string, open: () => Promise<{ target: Target; stop: () => Promise<unknown> }>) {
+export function staysCorrect(
+  name: string,
+  open: () => Promise<{ target: Target; stop: () => Promise<unknown> }>,
+) {
   describe(`several replicas sharing ${name}`, () => {
     let fleet: Fleet;
     let stop: () => Promise<unknown> = async () => undefined;
@@ -27,30 +30,48 @@ export function staysCorrect(name: string, open: () => Promise<{ target: Target;
     /** An error refuses too, so without this a broken run could look like a strict one. */
     const send = async (calls: readonly Call[]) => {
       const report = await fleet.send(calls);
-      assert.equal(report.errors, 0, `${report.errors} failed. The store said: ${JSON.stringify(report.said)}`);
+      assert.equal(
+        report.errors,
+        0,
+        `${report.errors} failed. The store said: ${JSON.stringify(report.said)}`,
+      );
       return report;
     };
 
     it('lets through exactly as many as a limit allows', async () => {
       const ip = randomUUID();
-      const { allowed } = await send(times(1_000, () => ({ do: 'request', action: 'read', signals: { ip } })));
+      const { allowed } = await send(
+        times(1_000, () => ({ do: 'request', action: 'read', signals: { ip } })),
+      );
       assert.equal(allowed, 50);
     });
 
     it('keeps many limits apart', async () => {
       const ips = times(20, () => randomUUID());
-      const { results } = await send(times(2_000, (i) => ({ do: 'request', action: 'read', signals: { ip: ips[i % 20] } })));
-      for (const n of ips.keys()) assert.equal(results.filter((r, i) => i % 20 === n && r.allowed).length, 50);
+      const { results } = await send(
+        times(2_000, (i) => ({ do: 'request', action: 'read', signals: { ip: ips[i % 20] } })),
+      );
+      for (const n of ips.keys())
+        assert.equal(results.filter((r, i) => i % 20 === n && r.allowed).length, 50);
     });
 
     it('keeps one limit for everyone', async () => {
-      const { allowed } = await send(times(1_000, () => ({ do: 'request', action: 'everyone', signals: { ip: randomUUID() } })));
+      const { allowed } = await send(
+        times(1_000, () => ({ do: 'request', action: 'everyone', signals: { ip: randomUUID() } })),
+      );
       assert.equal(allowed, 200);
     });
 
     it('counts different subjects once each', async () => {
       const device = randomUUID();
-      const { results } = await send(times(1_000, (i) => ({ do: 'request', action: 'browse', subject: `s${i % 20}`, signals: { device } })));
+      const { results } = await send(
+        times(1_000, (i) => ({
+          do: 'request',
+          action: 'browse',
+          subject: `s${i % 20}`,
+          signals: { device },
+        })),
+      );
       assert.equal(new Set(results.flatMap((r, i) => (r.allowed ? [i % 20] : []))).size, 5);
     });
 
@@ -64,13 +85,22 @@ export function staysCorrect(name: string, open: () => Promise<{ target: Target;
     it('applies a ban everywhere at once', async () => {
       const ip = randomUUID();
       await fleet.sendTo(0, [{ do: 'ban', signals: { ip } }]);
-      const { allowed } = await send(times(100, () => ({ do: 'request', action: 'read', signals: { ip } })));
+      const { allowed } = await send(
+        times(100, () => ({ do: 'request', action: 'read', signals: { ip } })),
+      );
       assert.equal(allowed, 0);
     });
 
     it('sends no more challenges for one subject than allowed', async () => {
       const subject = randomUUID();
-      const { sent } = await send(times(400, () => ({ do: 'request', action: 'change', subject, signals: { ip: randomUUID() } })));
+      const { sent } = await send(
+        times(400, () => ({
+          do: 'request',
+          action: 'change',
+          subject,
+          signals: { ip: randomUUID() },
+        })),
+      );
       assert.equal(sent, 5);
     });
 
@@ -85,7 +115,11 @@ export function staysCorrect(name: string, open: () => Promise<{ target: Target;
       const guesses = await send(times(400, (i) => someone.respond(id, `guess ${i}`)));
       assert.equal(guesses.checked, 5);
       assert.equal(guesses.allowed, 0);
-      assert.equal((await send([someone.respond(id, RIGHT), someone.redeem()])).allowed, 0, 'too late');
+      assert.equal(
+        (await send([someone.respond(id, RIGHT), someone.redeem()])).allowed,
+        0,
+        'too late',
+      );
     });
 
     it('accepts one right answer once, and one redeem', async () => {
@@ -102,23 +136,44 @@ export function staysCorrect(name: string, open: () => Promise<{ target: Target;
       const ids = (await send(people.map((p) => p.request()))).results.map((r) => r.challenge?.id);
       const answered = await send(people.map((p, i) => p.respond(ids[i], RIGHT)));
       assert.equal(answered.allowed, people.length);
-      const { results } = await send(times(people.length * 4, (i) => people[i % 300]!.redeem(answered.results[i % 300]?.grant)));
-      for (const n of people.keys()) assert.equal(results.filter((r, i) => i % 300 === n && r.allowed).length, 1);
+      const { results } = await send(
+        times(people.length * 4, (i) => people[i % 300]!.redeem(answered.results[i % 300]?.grant)),
+      );
+      for (const n of people.keys())
+        assert.equal(results.filter((r, i) => i % 300 === n && r.allowed).length, 1);
     });
 
     it('never goes over a limit while replicas are killed and replaced', async () => {
       const ip = randomUUID();
       const call: Call = { do: 'request', action: 'read', signals: { ip } };
       let died = false;
-      const doomed = fleet.sendTo(1, times(20_000, () => call)).catch(() => { died = true; });
-      const others = Promise.all([0, 2, 3].map((r) => fleet.sendTo(r, times(100, () => call))));
+      const doomed = fleet
+        .sendTo(
+          1,
+          times(20_000, () => call),
+        )
+        .catch(() => {
+          died = true;
+        });
+      const others = Promise.all(
+        [0, 2, 3].map((r) =>
+          fleet.sendTo(
+            r,
+            times(100, () => call),
+          ),
+        ),
+      );
       await sleep(20);
       await fleet.replace(1);
       await doomed;
       assert.ok(died, 'it was killed with work in hand');
       const seen = (await others).flatMap((r) => r.outcomes);
       assert.ok(seen.filter((o) => o.result.allowed).length <= 50);
-      assert.equal((await send(times(fleet.size, () => call))).allowed, 0, 'the new replica sees the same count');
+      assert.equal(
+        (await send(times(fleet.size, () => call))).allowed,
+        0,
+        'the new replica sees the same count',
+      );
     });
   });
 }

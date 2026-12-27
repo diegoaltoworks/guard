@@ -14,12 +14,12 @@ They share two rules:
 ```ts
 const result = challenge
   ? await guard.respond({ intent, signals, challenge }) // step 13
-  : await guard.request({ intent, signals });           // steps 2 and 8
+  : await guard.request({ intent, signals }); // steps 2 and 8
 if (!result.allowed) return result;
 
 const user = await checkPassword({ username, password }); // steps 4 and 15
 if (!user) {
-  await guard.reportFailure({ intent, signals });         // step 5
+  await guard.reportFailure({ intent, signals }); // step 5
   return { allowed: false };
 }
 return { ...result, user };

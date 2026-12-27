@@ -52,12 +52,25 @@ export type LimiterName = NameIn<Limiters>;
 export type Per = Extract<keyof Signals, string> | 'ipAgent' | 'subject' | 'action';
 
 /** Plain JSON. Anything else, such as a Date or undefined, can't be hashed faithfully. */
-export type Json = string | number | boolean | null | readonly Json[] | { readonly [key: string]: Json };
+export type Json =
+  string | number | boolean | null | readonly Json[] | { readonly [key: string]: Json };
 /** The particulars of one action, such as an amount. */
 export type Metadata = Readonly<Record<string, Json>>;
 /** T, with anything that isn't plain JSON made impossible to supply. */
-export type Plain<T> = T extends string | number | boolean | null ? T
-  : T extends ((...args: never[]) => unknown) | Date | RegExp | Error | ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> | Promise<unknown> | bigint | symbol | undefined ? never
+export type Plain<T> = T extends string | number | boolean | null
+  ? T
+  : T extends
+        | ((...args: never[]) => unknown)
+        | Date
+        | RegExp
+        | Error
+        | ReadonlyMap<unknown, unknown>
+        | ReadonlySet<unknown>
+        | Promise<unknown>
+        | bigint
+        | symbol
+        | undefined
+    ? never
     : { readonly [K in keyof T]: Plain<Exclude<T[K], undefined>> };
 
 interface AnyIntent {
@@ -84,19 +97,27 @@ interface MetadataPart<M> {
 }
 
 export type ResourceOf<A extends string> = A extends keyof Actions
-  ? Actions[A] extends { resource: infer R extends string } ? R : string : string;
+  ? Actions[A] extends { resource: infer R extends string }
+    ? R
+    : string
+  : string;
 /** What you declared for this action. No metadata, if you declared none. */
 export type MetadataOf<A extends string> = A extends keyof Actions
-  ? Actions[A] extends { metadata: infer M } ? Plain<M> : Readonly<Record<string, never>> : Metadata;
+  ? Actions[A] extends { metadata: infer M }
+    ? Plain<M>
+    : Readonly<Record<string, never>>
+  : Metadata;
 
 /**
  * One thing somebody wants to do, and nothing else: exactly what gets hashed. For an action in `Actions`, the resource and metadata are
  * exactly what you declared.
  */
 export type Intent<A extends string = ActionName> = A extends keyof Actions
-  ? AnyIntent
-    & ActionPart<A, ResourceOf<A>>
-    & (Actions[A] extends { metadata: infer M } ? MetadataPart<Plain<M>> : Partial<MetadataPart<undefined>>)
+  ? AnyIntent &
+      ActionPart<A, ResourceOf<A>> &
+      (Actions[A] extends { metadata: infer M }
+        ? MetadataPart<Plain<M>>
+        : Partial<MetadataPart<undefined>>)
   : AnyIntent & ActionPart<A, string> & Partial<MetadataPart<Metadata | undefined>>;
 
 /** Who is asking, and how to trace it. Passed beside the intent, because none of it is part of what is approved. */
@@ -117,7 +138,9 @@ export interface From<A extends string = ActionName> {
 }
 
 /** A challenge to answer. The guard makes the id, and it has nothing to do with a login session. */
-export interface ChallengeToAnswer { readonly id: string }
+export interface ChallengeToAnswer {
+  readonly id: string;
+}
 /** The same challenge, sent back with what the person answered: `{ ...challenge, answer }`. */
 export interface AnsweredChallenge extends ChallengeToAnswer {
   /** Such as the code they typed. Passed to the challenge port. */
@@ -128,7 +151,9 @@ export interface AnsweredChallenge extends ChallengeToAnswer {
  * What `respond` gives for a right answer, and `redeem` uses up. Its id is new, and is not the
  * challenge's. Whoever holds it can act once, so keep it between your own services.
  */
-export interface Grant { readonly id: string }
+export interface Grant {
+  readonly id: string;
+}
 
 /** What every call takes. The intent stays whole, so nothing in it can clash with anything beside it. */
 interface CallArgs<A extends string> extends Asker {
@@ -191,10 +216,13 @@ interface Refuses {
 /** Counts every request. */
 type AttemptLimit = Counted & { readonly count?: 'attempts' | undefined } & (Refuses | Protects);
 /** Counts only different subjects, so counting them per subject would always give one. */
-type DistinctLimit = Counted<Exclude<Per, 'subject'>> & { readonly count: 'distinct' } & (Refuses | Protects);
+type DistinctLimit = Counted<Exclude<Per, 'subject'>> & { readonly count: 'distinct' } & (
+    Refuses | Protects
+  );
 /** Counts wrong answers to `respond`, plus what you pass to `guard.reportFailure`. It must escalate or protect. */
-type FailureLimit = Counted & { readonly count: 'failures' }
-  & ({ readonly onHit: 'escalate'; readonly protectFor?: undefined } | Protects);
+type FailureLimit = Counted & { readonly count: 'failures' } & (
+    { readonly onHit: 'escalate'; readonly protectFor?: undefined } | Protects
+  );
 
 export type BuiltInLimit = AttemptLimit | DistinctLimit | FailureLimit;
 
@@ -216,11 +244,7 @@ export type Limit = BuiltInLimit | ExternalLimit;
 export type Limits = readonly [Limit, ...Limit[]];
 
 export type EscalationStep =
-  | 'challenge'
-  | 'ban'
-  | `wait ${DurationText}`
-  | `block ${DurationText}`
-  | `ban ${DurationText}`;
+  'challenge' | 'ban' | `wait ${DurationText}` | `block ${DurationText}` | `ban ${DurationText}`;
 
 /** A number, over the usual window, or your own window. */
 export type Allowance = number | Rate;
@@ -312,20 +336,26 @@ type Later<T, A extends string> = Promise<T> | ((from: From<A>) => T | Promise<T
  */
 export type Resolvable<T, A extends string = ActionName> = T | Later<T, A>;
 
-type Fields<T, A extends string> = T extends ChallengePort | LimiterPort | string | number | boolean | undefined ? T
+type Fields<T, A extends string> = T extends
+  ChallengePort | LimiterPort | string | number | boolean | undefined
+  ? T
   : { readonly [K in keyof T]: Resolvable<Fields<T[K], A>, A> };
 
 /** Its level depends on the intent. It may turn out sensitive, so it needs a challenge. */
 type EitherStrategy<A extends string> = Fields<Rules, A> & {
   readonly level: Resolvable<Strategy['level'], A>;
   readonly challenge: Resolvable<Fields<Challenge, A>, A>;
-  readonly onStorageError?: Resolvable<'denied' | undefined, A> | Later<'denied' | 'allowed' | undefined, A>;
+  readonly onStorageError?:
+    Resolvable<'denied' | undefined, A> | Later<'denied' | 'allowed' | undefined, A>;
 };
 /** A strategy in which any field, at any depth, can be worked out for each intent. */
 export type LiveStrategy<A extends string = ActionName> =
-  | Fields<OpenStrategy, A> | Fields<SensitiveStrategy, A> | EitherStrategy<A>;
+  Fields<OpenStrategy, A> | Fields<SensitiveStrategy, A> | EitherStrategy<A>;
 /** A strategy, or anything that leads to one. */
-export type StrategySource<A extends string = ActionName> = Resolvable<Strategy | LiveStrategy<A>, A>;
+export type StrategySource<A extends string = ActionName> = Resolvable<
+  Strategy | LiveStrategy<A>,
+  A
+>;
 
 export interface Allowed {
   readonly allowed: true;
@@ -334,13 +364,25 @@ export interface Allowed {
   readonly challenge?: undefined;
   readonly retryAfter?: undefined;
 }
-interface Refused { readonly allowed: false; readonly grant?: undefined }
+interface Refused {
+  readonly allowed: false;
+  readonly grant?: undefined;
+}
 /** Not yet. Give the caller `challenge`, to send back as `{ ...challenge, answer }`. */
-export interface Challenged extends Refused { readonly challenge: ChallengeToAnswer; readonly retryAfter?: undefined }
+export interface Challenged extends Refused {
+  readonly challenge: ChallengeToAnswer;
+  readonly retryAfter?: undefined;
+}
 /** Try again in `retryAfter` seconds. */
-export interface Wait extends Refused { readonly challenge?: undefined; readonly retryAfter: number }
+export interface Wait extends Refused {
+  readonly challenge?: undefined;
+  readonly retryAfter: number;
+}
 /** Nothing to do next. Don't try again. */
-export interface Stop extends Refused { readonly challenge?: undefined; readonly retryAfter?: undefined }
+export interface Stop extends Refused {
+  readonly challenge?: undefined;
+  readonly retryAfter?: undefined;
+}
 
 /**
  * Allowed, or not. When not, `challenge` or `retryAfter` says what to do next, and with

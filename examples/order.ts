@@ -9,7 +9,10 @@ import { openTelemetryMetrics } from '@diegoaltoworks/guard/opentelemetry';
 import { fromIoredis, redisStorage } from '@diegoaltoworks/guard/redis';
 import { env } from './env.js';
 
-interface Order { id: string; email: string }
+interface Order {
+  id: string;
+  email: string;
+}
 declare function findOrder(by: { number: string; postcode: string }): Promise<Order | null>;
 declare function sendEmail(mail: { to: string; text: string }): Promise<void>;
 
@@ -18,7 +21,10 @@ const emailCode = localIssuer({
   // Finds the address itself, so nothing a caller sends can choose where a code goes.
   send: async ({ code, challenge }) => {
     if (challenge.action !== 'lookup') throw new Error('unexpected action');
-    const order = await findOrder({ number: challenge.subject, postcode: challenge.metadata.postcode }); // null if the postcode is wrong
+    const order = await findOrder({
+      number: challenge.subject,
+      postcode: challenge.metadata.postcode,
+    }); // null if the postcode is wrong
     if (!order) return false;
     await sendEmail({ to: order.email, text: `Your code is ${code}` });
     return true;
@@ -40,7 +46,14 @@ const guard = createGuard({
         // Many sources, one order
         { per: 'subject', count: 'failures', max: 10, window: '7d', onHit: 'protect' },
         // Many sources, many orders
-        { per: 'action', count: 'failures', max: 2000, window: '5m', onHit: 'protect', protectFor: '15m' },
+        {
+          per: 'action',
+          count: 'failures',
+          max: 2000,
+          window: '5m',
+          onHit: 'protect',
+          protectFor: '15m',
+        },
       ],
       escalation: {
         device: { steps: ['challenge', 'block 1h', 'ban'], shared: true },
@@ -54,10 +67,22 @@ const guard = createGuard({
 });
 
 /** Built once for each request. See `callerFrom` in server.ts. */
-interface Caller { signals: Signals }
+interface Caller {
+  signals: Signals;
+}
 
 /** Pass `challenge` back, with its answer, when the user has typed a code. */
-export async function lookup({ caller, number, postcode, challenge }: { caller: Caller; number: string; postcode: string; challenge?: AnsweredChallenge }) {
+export async function lookup({
+  caller,
+  number,
+  postcode,
+  challenge,
+}: {
+  caller: Caller;
+  number: string;
+  postcode: string;
+  challenge?: AnsweredChallenge;
+}) {
   const intent: Intent<'lookup'> = {
     resource: 'order',
     subject: number,

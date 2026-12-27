@@ -4,12 +4,20 @@ import type { Labels, MetricsPort } from '../ports/metrics.js';
 /* eslint-disable no-restricted-syntax -- somebody else's */
 /** The part of an OpenTelemetry Meter this adapter uses. */
 export interface MeterLike {
-  createCounter(name: string, options?: { description?: string; unit?: string }): {
+  createCounter(
+    name: string,
+    options?: { description?: string; unit?: string },
+  ): {
     add(value: number, attributes?: Labels): void;
   };
-  createHistogram(name: string, options?: {
-    description?: string; unit?: string; advice?: { explicitBucketBoundaries?: number[] };
-  }): { record(value: number, attributes?: Labels): void };
+  createHistogram(
+    name: string,
+    options?: {
+      description?: string;
+      unit?: string;
+      advice?: { explicitBucketBoundaries?: number[] };
+    },
+  ): { record(value: number, attributes?: Labels): void };
 }
 
 /* eslint-enable no-restricted-syntax */

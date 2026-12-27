@@ -4,12 +4,12 @@ Put the guard in the service that performs the write, so that every route to it 
 
 ## Which protection
 
-| Write | Protection |
-|---|---|
-| Change contact details | A code to the current contact, and a message to both |
-| Make a payment | A code, and a limit on the total |
-| Close the account, or cancel an order | A code, a limit on the total |
-| Name, language, preferences | Limits only |
+| Write                                 | Protection                                           |
+| ------------------------------------- | ---------------------------------------------------- |
+| Change contact details                | A code to the current contact, and a message to both |
+| Make a payment                        | A code, and a limit on the total                     |
+| Close the account, or cancel an order | A code, a limit on the total                         |
+| Name, language, preferences           | Limits only                                          |
 
 Contact details are a good place to start, because later codes go to them. Your provider sends the code to the address in your records. Until the change is made, that is the current one.
 
@@ -52,8 +52,8 @@ A limit per `action` counts everyone together. Use `wait` with a queue for a ste
 
 ## Run it without manual steps
 
-| Step | Setting |
-|---|---|
-| Process a queue | A limit per `action`, with `wait` |
-| Lift a ban | Give it an end: `ban 30d` |
-| Tell the user | Send a message to the contact on file after each change |
+| Step            | Setting                                                 |
+| --------------- | ------------------------------------------------------- |
+| Process a queue | A limit per `action`, with `wait`                       |
+| Lift a ban      | Give it an end: `ban 30d`                               |
+| Tell the user   | Send a message to the contact on file after each change |

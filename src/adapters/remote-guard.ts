@@ -15,7 +15,11 @@ export interface RemoteGuardOptions<A extends ActionName = ActionName> extends R
    */
   allowWhenDown?: readonly NoInfer<A>[];
   /** Told when the service can't be reached, or fails. The caller only sees a refusal. */
-  onError?: (problem: { readonly call: string; readonly action: string; readonly error: unknown }) => void;
+  onError?: (problem: {
+    readonly call: string;
+    readonly action: string;
+    readonly error: unknown;
+  }) => void;
 }
 
 /** Every method of a `Guard` but `run`, which is for one app that both asks and acts. */
@@ -31,29 +35,43 @@ const denied: Stop = { allowed: false };
  * first may have been received. Throws an `HttpError`, with its
  * `status`, if the service says that the call itself is wrong.
  */
-export function remoteGuard<A extends ActionName = ActionName>(
-  { allowWhenDown = [], onError, ...remote }: RemoteGuardOptions<A>,
-): RemoteGuard<A> {
+export function remoteGuard<A extends ActionName = ActionName>({
+  allowWhenDown = [],
+  onError,
+  ...remote
+}: RemoteGuardOptions<A>): RemoteGuard<A> {
   const post = poster({ ...remote, name: 'The guard service' });
   const open = new Set<string>(allowWhenDown);
 
   /** The reply, or `down` if there was none. */
-  async function ask<T, D>(call: string, args: Asker & { readonly intent: { readonly action: string; readonly metadata?: unknown } },
-    read: (reply: unknown) => T, down: D): Promise<T | D> {
+  async function ask<T, D>(
+    call: string,
+    args: Asker & { readonly intent: { readonly action: string; readonly metadata?: unknown } },
+    read: (reply: unknown) => T,
+    down: D,
+  ): Promise<T | D> {
     // JSON would drop what it can't carry, and the service could not tell.
     canonical(args.intent.metadata ?? {});
     try {
       return read(await post({ path: `v1/${call}`, body: args }));
     } catch (error) {
-      if (error instanceof HttpError && error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)) throw error;
+      if (
+        error instanceof HttpError &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        ![408, 429].includes(error.status)
+      )
+        throw error;
       quietly(() => onError?.({ call, action: args.intent.action, error }));
       return down;
     }
   }
-  const tell = async (call: string, body: unknown) => void await post({ path: `v1/${call}`, body });
+  const tell = async (call: string, body: unknown) =>
+    void (await post({ path: `v1/${call}`, body }));
 
   return {
-    request: (args) => ask('request', args, resultFrom, open.has(args.intent.action) ? { allowed: true } : denied),
+    request: (args) =>
+      ask('request', args, resultFrom, open.has(args.intent.action) ? { allowed: true } : denied),
     respond: (args) => ask('respond', args, resultFrom, denied),
     redeem: (args) => ask('redeem', args, resultFrom, denied),
     reportFailure: (args) => ask('reportFailure', args, () => undefined, undefined),
@@ -66,8 +84,13 @@ export function remoteGuard<A extends ActionName = ActionName>(
 
 /** Only `true` allows. Anything that isn't a result counts as a failure of the service. */
 function resultFrom(reply: unknown): Result {
-  const { allowed, grant, challenge, retryAfter }: Readonly<Record<string, unknown>> = isRecord(reply) ? reply : {};
-  const id = (v: unknown) => (isRecord(v) && typeof v['id'] === 'string' ? { id: v['id'] } : undefined);
+  const { allowed, grant, challenge, retryAfter }: Readonly<Record<string, unknown>> = isRecord(
+    reply,
+  )
+    ? reply
+    : {};
+  const id = (v: unknown) =>
+    isRecord(v) && typeof v['id'] === 'string' ? { id: v['id'] } : undefined;
   if (allowed === true) {
     const held = id(grant);
     return held ? { allowed, grant: held } : { allowed };

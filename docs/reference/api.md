@@ -6,17 +6,17 @@ Returns a guard. It throws on an unsafe or incomplete configuration, so a mistak
 
 ## Methods
 
-| Method | Returns | Notes |
-|---|---|---|
-| `request({ intent, signals?, challenge?, grant? })` | `Result` | Counts the attempt. May issue a challenge |
-| `respond({ intent, signals?, challenge: { id, answer } })` | `Result` | A right answer returns a `grant`. Fails if there is nothing to verify |
-| `redeem({ intent, signals?, grant? })` | `Result` | For a service that acts on another's behalf. When a grant is needed, exactly one call is allowed |
-| `run({ intent, signals?, challenge?, act })` | `RunResult` | A shortcut. `respond` if there is an answer, or `request` if not, then `redeem`, then `act` |
-| `reportFailure({ intent, signals? })` | nothing | For failures only your app can see. Does not throw when storage is down |
-| `ban({ signal, value, duration? })` | nothing | No duration means until `unban` |
-| `unban({ signal, value })` | nothing | |
-| `block({ signal, value, duration })` | nothing | Applies to every strategy |
-| `unblock({ signal, value })` | nothing | |
+| Method                                                     | Returns     | Notes                                                                                            |
+| ---------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------ |
+| `request({ intent, signals?, challenge?, grant? })`        | `Result`    | Counts the attempt. May issue a challenge                                                        |
+| `respond({ intent, signals?, challenge: { id, answer } })` | `Result`    | A right answer returns a `grant`. Fails if there is nothing to verify                            |
+| `redeem({ intent, signals?, grant? })`                     | `Result`    | For a service that acts on another's behalf. When a grant is needed, exactly one call is allowed |
+| `run({ intent, signals?, challenge?, act })`               | `RunResult` | A shortcut. `respond` if there is an answer, or `request` if not, then `redeem`, then `act`      |
+| `reportFailure({ intent, signals? })`                      | nothing     | For failures only your app can see. Does not throw when storage is down                          |
+| `ban({ signal, value, duration? })`                        | nothing     | No duration means until `unban`                                                                  |
+| `unban({ signal, value })`                                 | nothing     |                                                                                                  |
+| `block({ signal, value, duration })`                       | nothing     | Applies to every strategy                                                                        |
+| `unblock({ signal, value })`                               | nothing     |                                                                                                  |
 
 Everything takes one object with named fields, so nothing depends on order. `challenge` and `grant` come from an earlier result. See [Carry the challenge](../guides/carry-the-challenge.md).
 
@@ -39,12 +39,12 @@ A refusal looks the same as from any other call. When it was allowed, you get `{
 
 ## Intent
 
-| Field | Required | What it is |
-|---|---|---|
-| `resource` | yes | The kind of thing: `account`, `order`. Fixed names, never ids |
-| `subject` | yes | Which one, as text. A reference on two resources is two subjects |
-| `action` | yes | What is being done: `changeEmail`, `withdraw`. Picks the strategy. Fixed names, never ids |
-| `metadata` | no | The particulars that must not change: `{ newEmail: 'new@example.com' }`. A code approves exactly these |
+| Field      | Required | What it is                                                                                             |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `resource` | yes      | The kind of thing: `account`, `order`. Fixed names, never ids                                          |
+| `subject`  | yes      | Which one, as text. A reference on two resources is two subjects                                       |
+| `action`   | yes      | What is being done: `changeEmail`, `withdraw`. Picks the strategy. Fixed names, never ids              |
+| `metadata` | no       | The particulars that must not change: `{ newEmail: 'new@example.com' }`. A code approves exactly these |
 
 `metadata` must be plain JSON. The guard hashes it and never stores it, and the order of its fields does not matter. Anything else, such as `undefined` or a `Date`, throws, because a value that vanished would not be protected. Your challenge port receives it, so the message can say what is being approved.
 
@@ -52,25 +52,25 @@ A refusal looks the same as from any other call. When it was allowed, you get `{
 
 None of this is part of what is approved, so none of it is hashed.
 
-| Field | Required | What it is |
-|---|---|---|
-| `signals` | if named | Who is asking: `device`, `ip`, `userAgent`, `hostname`, `client`, `channel`, or your own. See [Choose what to pass](../guides/choose-what-to-pass.md) |
-| `correlationId` | no | Copied to events and logs |
-| `challenge.id` | after a challenge | From the result that asked for it. See [Carry the challenge](../guides/carry-the-challenge.md) |
-| `challenge.answer` | in `respond` | What the person gave, such as the code they typed |
-| `grant` | in `redeem`, if there is one | From `respond`. In `request`, it means there is no second challenge |
+| Field              | Required                     | What it is                                                                                                                                            |
+| ------------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `signals`          | if named                     | Who is asking: `device`, `ip`, `userAgent`, `hostname`, `client`, `channel`, or your own. See [Choose what to pass](../guides/choose-what-to-pass.md) |
+| `correlationId`    | no                           | Copied to events and logs                                                                                                                             |
+| `challenge.id`     | after a challenge            | From the result that asked for it. See [Carry the challenge](../guides/carry-the-challenge.md)                                                        |
+| `challenge.answer` | in `respond`                 | What the person gave, such as the code they typed                                                                                                     |
+| `grant`            | in `redeem`, if there is one | From `respond`. In `request`, it means there is no second challenge                                                                                   |
 
 Build the same intent again for `request`, `respond` and `redeem`.
 
 ## Result
 
-| `allowed` | Comes with | Meaning |
-|---|---|---|
-| `false` | `challenge: { id }` | An answer is needed. Send it back as `{ ...challenge, answer }` |
-| `false` | `retryAfter` | Try again after that many seconds |
-| `false` | neither | Stop |
-| `true` | `grant: { id }`, from `respond` | Go on. If another service acts, pass it the grant to `redeem` |
-| `true` | `result`, from `run` | It is done. This is what `act` returned |
-| `true` | nothing else | Go on |
+| `allowed` | Comes with                      | Meaning                                                         |
+| --------- | ------------------------------- | --------------------------------------------------------------- |
+| `false`   | `challenge: { id }`             | An answer is needed. Send it back as `{ ...challenge, answer }` |
+| `false`   | `retryAfter`                    | Try again after that many seconds                               |
+| `false`   | neither                         | Stop                                                            |
+| `true`    | `grant: { id }`, from `respond` | Go on. If another service acts, pass it the grant to `redeem`   |
+| `true`    | `result`, from `run`            | It is done. This is what `act` returned                         |
+| `true`    | nothing else                    | Go on                                                           |
 
 A refusal can go to the client as it is. Take the `grant` out of an allowed one first. A result never says more than this. The cause is in the [events](metrics.md).

@@ -15,49 +15,113 @@ import type { StoragePort } from '../src/index.js';
 
 export type Target =
   | { readonly kind: 'redis'; readonly ports: readonly number[]; readonly cluster: boolean }
-  | { readonly kind: 'postgres' | 'mysql' | 'mongodb' | 'dynamodb' | 'sqlite'; readonly url: string };
-interface Opened { readonly storage: StoragePort; readonly close: () => Promise<unknown>; readonly ready: () => Promise<unknown> }
+  | {
+      readonly kind: 'postgres' | 'mysql' | 'mongodb' | 'dynamodb' | 'sqlite';
+      readonly url: string;
+    };
+interface Opened {
+  readonly storage: StoragePort;
+  readonly close: () => Promise<unknown>;
+  readonly ready: () => Promise<unknown>;
+}
 
 const TABLE = 'guard_state';
 const ignore = () => undefined;
 
 /** `timeoutMs` is how long to wait for the store. The guard has no timeout of its own. */
-export async function openStore({ target, timeoutMs }: { target: Target; timeoutMs: number }): Promise<Opened> {
+export async function openStore({
+  target,
+  timeoutMs,
+}: {
+  target: Target;
+  timeoutMs: number;
+}): Promise<Opened> {
   switch (target.kind) {
     case 'redis': {
-      const options = { commandTimeout: timeoutMs, maxRetriesPerRequest: 1, retryStrategy: () => 100 };
+      const options = {
+        commandTimeout: timeoutMs,
+        maxRetriesPerRequest: 1,
+        retryStrategy: () => 100,
+      };
       const client = target.cluster
-        ? new Cluster(target.ports.map((port) => ({ host: '127.0.0.1', port })), { redisOptions: options, clusterRetryStrategy: () => 100 })
+        ? new Cluster(
+            target.ports.map((port) => ({ host: '127.0.0.1', port })),
+            { redisOptions: options, clusterRetryStrategy: () => 100 },
+          )
         : new Redis({ ...options, host: '127.0.0.1', port: target.ports[0] ?? 0 });
       client.on('error', ignore);
-      return { storage: redisStorage({ run: fromIoredis({ client }) }), ready: () => client.ping(), close: async () => client.disconnect() };
+      return {
+        storage: redisStorage({ run: fromIoredis({ client }) }),
+        ready: () => client.ping(),
+        close: async () => client.disconnect(),
+      };
     }
     case 'postgres': {
-      const pool = new pg.Pool({ connectionString: target.url, max: 10, connectionTimeoutMillis: timeoutMs, query_timeout: timeoutMs });
+      const pool = new pg.Pool({
+        connectionString: target.url,
+        max: 10,
+        connectionTimeoutMillis: timeoutMs,
+        query_timeout: timeoutMs,
+      });
       pool.on('error', ignore);
-      return { storage: postgresStorage({ pool, table: TABLE }), ready: () => pool.query('SELECT 1'), close: () => pool.end() };
+      return {
+        storage: postgresStorage({ pool, table: TABLE }),
+        ready: () => pool.query('SELECT 1'),
+        close: () => pool.end(),
+      };
     }
     case 'mysql': {
-      const pool = mysql.createPool({ uri: target.url, connectionLimit: 10, connectTimeout: timeoutMs });
-      return { storage: mysqlStorage({ pool, table: TABLE, timeoutMs }), ready: () => pool.query('SELECT 1'), close: () => pool.end() };
+      const pool = mysql.createPool({
+        uri: target.url,
+        connectionLimit: 10,
+        connectTimeout: timeoutMs,
+      });
+      return {
+        storage: mysqlStorage({ pool, table: TABLE, timeoutMs }),
+        ready: () => pool.query('SELECT 1'),
+        close: () => pool.end(),
+      };
     }
     case 'mongodb': {
-      const client = new MongoClient(target.url, { socketTimeoutMS: timeoutMs, connectTimeoutMS: timeoutMs, serverSelectionTimeoutMS: timeoutMs });
+      const client = new MongoClient(target.url, {
+        socketTimeoutMS: timeoutMs,
+        connectTimeoutMS: timeoutMs,
+        serverSelectionTimeoutMS: timeoutMs,
+      });
       const collection = client.db().collection<GuardRecord>(TABLE);
-      return { storage: mongoStorage({ collection, timeoutMs }), ready: () => client.db().command({ ping: 1 }), close: () => client.close() };
+      return {
+        storage: mongoStorage({ collection, timeoutMs }),
+        ready: () => client.db().command({ ping: 1 }),
+        close: () => client.close(),
+      };
     }
     case 'dynamodb': {
       const client = new DynamoDB({
-        endpoint: target.url, region: 'local', credentials: { accessKeyId: 'local', secretAccessKey: 'local' }, maxAttempts: 1,
-        requestHandler: { requestTimeout: timeoutMs, connectionTimeout: timeoutMs, throwOnRequestTimeout: true },
+        endpoint: target.url,
+        region: 'local',
+        credentials: { accessKeyId: 'local', secretAccessKey: 'local' },
+        maxAttempts: 1,
+        requestHandler: {
+          requestTimeout: timeoutMs,
+          connectionTimeout: timeoutMs,
+          throwOnRequestTimeout: true,
+        },
       });
-      return { storage: dynamoStorage({ client, table: TABLE, timeoutMs }), ready: () => client.listTables({}), close: async () => client.destroy() };
+      return {
+        storage: dynamoStorage({ client, table: TABLE, timeoutMs }),
+        ready: () => client.listTables({}),
+        close: async () => client.destroy(),
+      };
     }
     case 'sqlite': {
       const { DatabaseSync } = await import('node:sqlite');
       const db = new DatabaseSync(target.url);
       db.exec(`PRAGMA busy_timeout = ${timeoutMs}; PRAGMA journal_mode = WAL`);
-      return { storage: sqliteStorage({ db, table: TABLE }), ready: async () => undefined, close: async () => db.close() };
+      return {
+        storage: sqliteStorage({ db, table: TABLE }),
+        ready: async () => undefined,
+        close: async () => db.close(),
+      };
     }
   }
 }
@@ -68,12 +132,16 @@ export async function prepare({ kind, url }: Exclude<Target, { kind: 'redis' }>)
     case 'postgres': {
       const client = new pg.Client({ connectionString: url });
       await client.connect();
-      await client.query(`CREATE TABLE IF NOT EXISTS ${TABLE} (id text PRIMARY KEY, state text, expires_at bigint)`);
+      await client.query(
+        `CREATE TABLE IF NOT EXISTS ${TABLE} (id text PRIMARY KEY, state text, expires_at bigint)`,
+      );
       return client.end();
     }
     case 'mysql': {
       const connection = await mysql.createConnection({ uri: url });
-      await connection.query(`CREATE TABLE IF NOT EXISTS ${TABLE} (id varchar(191) PRIMARY KEY, state longtext, expires_at bigint) ENGINE = InnoDB`);
+      await connection.query(
+        `CREATE TABLE IF NOT EXISTS ${TABLE} (id varchar(191) PRIMARY KEY, state longtext, expires_at bigint) ENGINE = InnoDB`,
+      );
       return connection.end();
     }
     case 'mongodb': {
@@ -82,18 +150,30 @@ export async function prepare({ kind, url }: Exclude<Target, { kind: 'redis' }>)
       return client.close();
     }
     case 'dynamodb': {
-      const client = new DynamoDB({ endpoint: url, region: 'local', credentials: { accessKeyId: 'local', secretAccessKey: 'local' } });
-      await client.createTable({
-        TableName: TABLE, BillingMode: 'PAY_PER_REQUEST',
-        AttributeDefinitions: [{ AttributeName: 'id', AttributeType: 'S' }], KeySchema: [{ AttributeName: 'id', KeyType: 'HASH' }],
-      }).catch((error: unknown) => { if (!(error instanceof Error) || error.name !== 'ResourceInUseException') throw error; });
+      const client = new DynamoDB({
+        endpoint: url,
+        region: 'local',
+        credentials: { accessKeyId: 'local', secretAccessKey: 'local' },
+      });
+      await client
+        .createTable({
+          TableName: TABLE,
+          BillingMode: 'PAY_PER_REQUEST',
+          AttributeDefinitions: [{ AttributeName: 'id', AttributeType: 'S' }],
+          KeySchema: [{ AttributeName: 'id', KeyType: 'HASH' }],
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof Error) || error.name !== 'ResourceInUseException') throw error;
+        });
       client.destroy();
       return;
     }
     case 'sqlite': {
       const { DatabaseSync } = await import('node:sqlite');
       const db = new DatabaseSync(url);
-      db.exec(`PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS ${TABLE} (id TEXT PRIMARY KEY, state TEXT NOT NULL, expires_at INTEGER)`);
+      db.exec(
+        `PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS ${TABLE} (id TEXT PRIMARY KEY, state TEXT NOT NULL, expires_at INTEGER)`,
+      );
       db.close();
       return;
     }

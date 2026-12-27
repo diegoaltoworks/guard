@@ -19,14 +19,18 @@ const stop = async () => undefined;
 const kinds = ['sqlite', 'postgres', 'mysql', 'mongodb', 'dynamodb'] as const;
 const only = process.env.STRESS_ONLY;
 // Otherwise a wrong name would look like a pass.
-if (only && !kinds.some((kind) => kind === only)) throw new Error(`STRESS_ONLY is one of ${kinds.join(', ')}`);
+if (only && !kinds.some((kind) => kind === only))
+  throw new Error(`STRESS_ONLY is one of ${kinds.join(', ')}`);
 
 for (const kind of kinds.filter((k) => !only || k === only)) {
   if (kind === 'sqlite') {
     const dir = mkdtempSync(join(tmpdir(), 'guard-stress-'));
     after(() => rmSync(dir, { recursive: true, force: true }));
     const target: Target = { kind, url: join(dir, 'guard.db') };
-    staysCorrect(kind, async () => { await prepare(target); return { target, stop }; });
+    staysCorrect(kind, async () => {
+      await prepare(target);
+      return { target, stop };
+    });
     continue;
   }
   const target = { kind, url: databases[kind] };
@@ -39,7 +43,7 @@ for (const kind of kinds.filter((k) => !only || k === only)) {
 
   if (kind === 'postgres') {
     it('looks at a row without waiting for whoever is changing it', async () => {
-      const [{ storage }] = stores as [typeof stores[number]];
+      const [{ storage }] = stores as [(typeof stores)[number]];
       const id = `look-${Date.now()}`;
       const key = (name: string) => `test:{${id}}:${name}`;
       await storage.put({ key: key('ban') });
@@ -47,10 +51,33 @@ for (const kind of kinds.filter((k) => !only || k === only)) {
       await other.connect();
       try {
         await other.query('BEGIN');
-        assert.equal((await other.query('SELECT id FROM guard_state WHERE id = $1 FOR UPDATE', [id])).rows.length, 1);
-        const keys = { ban: key('ban'), block: key('block'), protect: key('protect'), strikes: key('strikes'), wait: key('wait'), challenge: key('challenge'), ignored: key('ignored'), persisted: key('persisted') };
+        assert.equal(
+          (await other.query('SELECT id FROM guard_state WHERE id = $1 FOR UPDATE', [id])).rows
+            .length,
+          1,
+        );
+        const keys = {
+          ban: key('ban'),
+          block: key('block'),
+          protect: key('protect'),
+          strikes: key('strikes'),
+          wait: key('wait'),
+          challenge: key('challenge'),
+          ignored: key('ignored'),
+          persisted: key('persisted'),
+        };
         const started = performance.now();
-        const { state } = await storage.judge({ mode: 'check', keys, windows: [], ladder: [], burst: 0, burstMs: 1, persist: 0, persistMs: 1, memoryMs: 1 });
+        const { state } = await storage.judge({
+          mode: 'check',
+          keys,
+          windows: [],
+          ladder: [],
+          burst: 0,
+          burstMs: 1,
+          persist: 0,
+          persistMs: 1,
+          memoryMs: 1,
+        });
         assert.equal(state, 'ban');
         assert.ok(performance.now() - started < PROMPT_MS);
       } finally {
@@ -68,7 +95,10 @@ for (const kind of kinds.filter((k) => !only || k === only)) {
       url.port = String(wire.port);
       fleet = await startFleet({ target: { ...target, url: url.href }, size: 2, timeoutMs: 1_000 });
     });
-    after(async () => { fleet?.stop(); await wire?.stop(); });
+    after(async () => {
+      fleet?.stop();
+      await wire?.stop();
+    });
 
     const granted = async () => {
       const someone = person();
@@ -81,7 +111,11 @@ for (const kind of kinds.filter((k) => !only || k === only)) {
         const held = await granted();
         assert.equal(held.allowed, 1);
         wire[how]();
-        const { allowed, outcomes } = await fleet.send([held.redeem, person().request(), person().redeem()]);
+        const { allowed, outcomes } = await fleet.send([
+          held.redeem,
+          person().request(),
+          person().redeem(),
+        ]);
         assert.equal(allowed, 0);
         for (const { ms } of outcomes) assert.ok(ms < PROMPT_MS, `answered after ${ms} ms`);
         wire.mend();

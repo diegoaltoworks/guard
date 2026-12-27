@@ -23,18 +23,33 @@ describe('client guide', () => {
   let guard: ReturnType<typeof make>;
   let url = '';
   const by = localIssuer({ secret, send: async (m) => sent.push(m.code) > 0 });
-  const make = () => createGuard({ storage: memoryStorage(), secret, strategies: { get: (_: From<'change'>) => strategy } });
+  const make = () =>
+    createGuard({
+      storage: memoryStorage(),
+      secret,
+      strategies: { get: (_: From<'change'>) => strategy },
+    });
 
   // The same shape as examples/server.ts.
   const server = createServer(async (req, res) => {
     calls++;
     let text = '';
     for await (const chunk of req) text += String(chunk);
-    const { to, challenge } = JSON.parse(text) as { to: string; challenge?: { id: string; answer?: string } };
-    const args = { intent: { resource: 'account', subject: 'A', action: 'change', metadata: { to } }, signals: { ip: '1' } } as const;
-    const result = challenge?.answer !== undefined
-      ? await guard.respond({ ...args, challenge: { id: challenge.id, answer: challenge.answer } })
-      : await guard.request({ ...args, challenge });
+    const { to, challenge } = JSON.parse(text) as {
+      to: string;
+      challenge?: { id: string; answer?: string };
+    };
+    const args = {
+      intent: { resource: 'account', subject: 'A', action: 'change', metadata: { to } },
+      signals: { ip: '1' },
+    } as const;
+    const result =
+      challenge?.answer !== undefined
+        ? await guard.respond({
+            ...args,
+            challenge: { id: challenge.id, answer: challenge.answer },
+          })
+        : await guard.request({ ...args, challenge });
     if (result.allowed) {
       if (fail) return void res.writeHead(500).end();
       writes.push(to);
@@ -47,13 +62,27 @@ describe('client guide', () => {
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
   });
-  after(() => { server.closeAllConnections(); server.close(); });
+  after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
 
   function setup(s: Strategy) {
-    strategy = s; guard = make(); sent = []; writes = []; calls = 0; drop = false; fail = false;
+    strategy = s;
+    guard = make();
+    sent = [];
+    writes = [];
+    calls = 0;
+    drop = false;
+    fail = false;
     const open = (to: string, challenge?: { id: string }) => {
       const views: View[] = [];
-      const action = guardedAction({ url, details: { to }, render: (v) => void views.push(v), challenge });
+      const action = guardedAction({
+        url,
+        details: { to },
+        render: (v) => void views.push(v),
+        challenge,
+      });
       const kept = () => views.flatMap((v) => (v.name === 'code' ? [v.challenge] : [])).at(-1);
       return { ...action, kept, views, last: () => plain(views.at(-1)!) };
     };
@@ -62,7 +91,11 @@ describe('client guide', () => {
   /** Without the id, which is new every time. */
   const plain = (v: View) => (v.name === 'code' ? { name: v.name, wrong: v.wrong } : v);
   const limits = [{ per: 'ip', max: 99, window: '1m' }] as const;
-  const sensitive = (more = {}): Strategy => ({ level: 'sensitive', limits, challenge: { by, ...more } });
+  const sensitive = (more = {}): Strategy => ({
+    level: 'sensitive',
+    limits,
+    challenge: { by, ...more },
+  });
   const wrong = (code: string) => (code === '000000' ? '000001' : '000000');
 
   it('1. straight through', async () => {
@@ -128,7 +161,10 @@ describe('client guide', () => {
   });
   const guardedActionOn = (to: string) => {
     const views: View[] = [];
-    return { ...guardedAction({ url, details: { to }, render: (v) => void views.push(v) }), last: () => views.at(-1)! };
+    return {
+      ...guardedAction({ url, details: { to }, render: (v) => void views.push(v) }),
+      last: () => views.at(-1)!,
+    };
   };
 
   it('7. stopped: a ban or a closed action offers nothing', async () => {

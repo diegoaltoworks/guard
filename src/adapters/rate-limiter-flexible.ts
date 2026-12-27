@@ -11,7 +11,11 @@ export interface FlexibleLimiter {
  * Use any single rate-limiter-flexible limiter as a limit.
  * RateLimiterUnion is not supported: list several limits instead.
  */
-export function fromRateLimiterFlexible({ limiter }: { readonly limiter: FlexibleLimiter }): LimiterPort {
+export function fromRateLimiterFlexible({
+  limiter,
+}: {
+  readonly limiter: FlexibleLimiter;
+}): LimiterPort {
   return {
     async count({ key }) {
       try {

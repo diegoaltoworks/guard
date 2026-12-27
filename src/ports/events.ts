@@ -15,7 +15,15 @@ export type Call = GuardedCall | AdminCall;
 
 /** The gate an event came from. */
 export type Step =
-  | 'strategy' | 'signal' | 'limiter' | 'grant' | 'challenge' | 'issue' | 'verify' | 'failure' | 'strike';
+  | 'strategy'
+  | 'signal'
+  | 'limiter'
+  | 'grant'
+  | 'challenge'
+  | 'issue'
+  | 'verify'
+  | 'failure'
+  | 'strike';
 
 /** `allowed` is a final result. `passed` is one gate. `done` is a ban, block or report that was recorded. */
 export type Outcome =

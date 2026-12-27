@@ -13,13 +13,24 @@ import type { ChallengePort, GuardEvent } from '../src/index.js';
 const secret = 'test-secret-test-secret-test-secret';
 function guardWith(by: ChallengePort) {
   const events: GuardEvent[] = [];
-  const guard = visitors(createGuard({
-    storage: memoryStorage(), secret, onEvent: ({ event }) => void (event.step || events.push(event)),
-    strategies: { pay: { level: 'sensitive', limits: [{ per: 'ip', max: 99, window: '1m' }], challenge: { by } } },
-  }));
+  const guard = visitors(
+    createGuard({
+      storage: memoryStorage(),
+      secret,
+      onEvent: ({ event }) => void (event.step || events.push(event)),
+      strategies: {
+        pay: {
+          level: 'sensitive',
+          limits: [{ per: 'ip', max: 99, window: '1m' }],
+          challenge: { by },
+        },
+      },
+    }),
+  );
   const c = { action: 'pay' as const, signals: { ip: '1' }, resource: 'order', subject: 'r' };
   return {
-    request: () => guard.request(c), respond: (answer: string) => guard.respond({ ...c, answer }),
+    request: () => guard.request(c),
+    respond: (answer: string) => guard.respond({ ...c, answer }),
     last: () => events.at(-1)!.detail,
   };
 }
@@ -29,7 +40,8 @@ describe('storedCode', () => {
     const rows = new Map<string, { codeHash: string; expiresAt: Date }>();
     const sent: string[] = [];
     const by = storedCode({
-      secret, send: async ({ code }) => sent.push(code) > 0,
+      secret,
+      send: async ({ code }) => sent.push(code) > 0,
       store: {
         save: async ({ id, ...row }) => void rows.set(id, row),
         find: async ({ id }) => rows.get(id),
@@ -67,14 +79,23 @@ describe('remoteIssuer', () => {
   const calls: { path: string; auth: string | undefined; body: Record<string, unknown> }[] = [];
   const server = createServer((req, res) => {
     let text = '';
-    req.on('data', (d: Buffer) => { text += d.toString(); });
+    req.on('data', (d: Buffer) => {
+      text += d.toString();
+    });
     req.on('end', () => {
       const body = JSON.parse(text) as Record<string, unknown>;
       calls.push({ path: req.url!, auth: req.headers.authorization, body });
-      if (mode === 'slow') return void setTimeout(() => res.end('{"sent":true,"verified":true}'), 400);
+      if (mode === 'slow')
+        return void setTimeout(() => res.end('{"sent":true,"verified":true}'), 400);
       if (mode === 'error') return void res.writeHead(500).end('{"sent":true,"verified":true}');
       if (mode === 'redirect') return void res.writeHead(307, { location: '/elsewhere' }).end();
-      res.end(JSON.stringify(mode === 'odd' ? { sent: 'yes', verified: 'true' } : { sent: body['subject'] !== 'nobody', verified: body['answer'] === '42' }));
+      res.end(
+        JSON.stringify(
+          mode === 'odd'
+            ? { sent: 'yes', verified: 'true' }
+            : { sent: body['subject'] !== 'nobody', verified: body['answer'] === '42' },
+        ),
+      );
     });
   });
   let url = '';
@@ -82,8 +103,14 @@ describe('remoteIssuer', () => {
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/`;
   });
-  after(() => { server.closeAllConnections(); server.close(); });
-  const setup = () => guardWith(remoteIssuer({ url, timeoutMs: 150, headers: () => ({ authorization: 'Bearer t' }) }));
+  after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const setup = () =>
+    guardWith(
+      remoteIssuer({ url, timeoutMs: 150, headers: () => ({ authorization: 'Bearer t' }) }),
+    );
 
   it('issues and verifies over HTTP', async () => {
     mode = 'ok';
@@ -91,7 +118,10 @@ describe('remoteIssuer', () => {
     assert.equal(next(await request()), 'challenge');
     assert.equal(next(await respond('41')), 'challenge');
     assert.equal((await respond('42')).allowed, true);
-    assert.deepEqual(calls.map((c) => c.path), ['/v1/issue', '/v1/verify', '/v1/verify']);
+    assert.deepEqual(
+      calls.map((c) => c.path),
+      ['/v1/issue', '/v1/verify', '/v1/verify'],
+    );
     assert.ok(calls.every((c) => c.auth === 'Bearer t' && c.body.id === calls[0]!.body.id));
     assert.equal(calls[0]!.body.expiresInMs, 300_000);
   });
@@ -121,12 +151,20 @@ describe('remoteIssuer', () => {
 
 describe('memoryChallenge', () => {
   const challenge = { id: 'one', subject: 's', resource: 'r', action: 'a', metadata: {} };
-  const issue = (by: ReturnType<typeof memoryChallenge>, id = 'one', expiresInMs = 1_000) => by.issue({ challenge: { ...challenge, id }, signals: {}, expiresInMs });
-  const verify = (by: ReturnType<typeof memoryChallenge>, answer: string, id = 'one') => by.verify({ challenge: { ...challenge, id }, signals: {}, answer });
+  const issue = (by: ReturnType<typeof memoryChallenge>, id = 'one', expiresInMs = 1_000) =>
+    by.issue({ challenge: { ...challenge, id }, signals: {}, expiresInMs });
+  const verify = (by: ReturnType<typeof memoryChallenge>, answer: string, id = 'one') =>
+    by.verify({ challenge: { ...challenge, id }, signals: {}, answer });
 
   it('accepts the code it sent, once, for that challenge and in that process', async () => {
     const sent: string[] = [];
-    const make = () => memoryChallenge({ send: async ({ code }) => { sent.push(code); return true; } });
+    const make = () =>
+      memoryChallenge({
+        send: async ({ code }) => {
+          sent.push(code);
+          return true;
+        },
+      });
     const by = make();
     assert.equal(await issue(by), true);
     const code = sent[0] ?? '';

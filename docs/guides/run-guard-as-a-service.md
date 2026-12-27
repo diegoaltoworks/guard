@@ -4,13 +4,13 @@ Use this when several apps need the guard, and they shouldn't all have access to
 
 ![Apps call the guard service with their own tokens. Only the guard service reaches the storage and the delivery service.](../../assets/diagrams/png/overview-cluster.png)
 
-| | Guard in each app | Guard as a service |
-|---|---|---|
-| Who needs storage access and secrets | Every app | Only the guard service |
-| Where the rules live | In every app, and they must match | In one place |
-| What an app may do | Anything | The calls you list for it |
-| Network calls for each check | To storage | To the service, then to storage |
-| What you run | Nothing extra | One more service |
+|                                      | Guard in each app                 | Guard as a service              |
+| ------------------------------------ | --------------------------------- | ------------------------------- |
+| Who needs storage access and secrets | Every app                         | Only the guard service          |
+| Where the rules live                 | In every app, and they must match | In one place                    |
+| What an app may do                   | Anything                          | The calls you list for it       |
+| Network calls for each check         | To storage                        | To the service, then to storage |
+| What you run                         | Nothing extra                     | One more service                |
 
 `request`, `respond`, `redeem` and their results are the same either way, so an app can move from one to the other. If only one app uses the guard, keep it in that app.
 
@@ -36,7 +36,11 @@ const service = guardService({
   guard,
   appOf: appsByToken({
     apps: [
-      { name: 'downstream', tokens: [process.env.DOWNSTREAM_TOKEN!], can: { changeEmail: ['request', 'respond'] } },
+      {
+        name: 'downstream',
+        tokens: [process.env.DOWNSTREAM_TOKEN!],
+        can: { changeEmail: ['request', 'respond'] },
+      },
       { name: 'upstream', tokens: [process.env.UPSTREAM_TOKEN!], can: { changeEmail: ['redeem'] } },
     ],
   }),

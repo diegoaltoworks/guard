@@ -4,7 +4,9 @@ import type { StoragePort } from '../ports/storage.js';
 
 /** Runs a Lua script. Adapt any Redis client to this shape. */
 export type RedisEval = (call: {
-  readonly script: string; readonly keys: readonly string[]; readonly args: readonly string[];
+  readonly script: string;
+  readonly keys: readonly string[];
+  readonly args: readonly string[];
 }) => Promise<unknown>;
 
 const NOW = `local t = redis.call('TIME')
@@ -165,34 +167,75 @@ function reply(answer: unknown) {
 }
 
 export function redisStorage({ run: send }: { readonly run: RedisEval }): StoragePort {
-  const run = (script: string, keys: readonly string[], args: readonly string[]) => send({ script, keys, args });
+  const run = (script: string, keys: readonly string[], args: readonly string[]) =>
+    send({ script, keys, args });
   return {
     async judge({ mode, keys, windows, ladder, burst, burstMs, persist, persistMs, memoryMs }) {
       const jump = ladder.findIndex((s) => s.kind === 'block' || s.kind === 'ban') + 1;
-      const { state, rest: [started, retryMs, isProtected, byBurst] } = reply(await run(
-        JUDGE,
-        [keys.ban, keys.block, keys.protect, keys.strikes, keys.wait, keys.challenge, keys.ignored, keys.persisted,
-          ...windows.map((w) => w.key)],
-        [mode, memoryMs, burst, burstMs, persist, persistMs, jump, ladder.length, ...ladder.flatMap((s) => [s.kind, s.ms]),
-          ...windows.flatMap((w) => [w.member, w.windowMs, w.max, w.onHit, w.protectMs])].map(String),
-      ));
+      const {
+        state,
+        rest: [started, retryMs, isProtected, byBurst],
+      } = reply(
+        await run(
+          JUDGE,
+          [
+            keys.ban,
+            keys.block,
+            keys.protect,
+            keys.strikes,
+            keys.wait,
+            keys.challenge,
+            keys.ignored,
+            keys.persisted,
+            ...windows.map((w) => w.key),
+          ],
+          [
+            mode,
+            memoryMs,
+            burst,
+            burstMs,
+            persist,
+            persistMs,
+            jump,
+            ladder.length,
+            ...ladder.flatMap((s) => [s.kind, s.ms]),
+            ...windows.flatMap((w) => [w.member, w.windowMs, w.max, w.onHit, w.protectMs]),
+          ].map(String),
+        ),
+      );
       if (!isState(state)) throw new Error(`Redis answered with an unknown state "${state}"`);
       return {
-        state, started: Number(started) === 1, retryMs: Number(retryMs),
-        protected: Number(isProtected) === 1, burst: Number(byBurst) === 1,
+        state,
+        started: Number(started) === 1,
+        retryMs: Number(retryMs),
+        protected: Number(isProtected) === 1,
+        burst: Number(byBurst) === 1,
       };
     },
-    async put({ key, ttlMs }) { await run(PUT, [key], [ttlMs === undefined ? '' : String(ttlMs)]); },
-    async remove({ keys }) { await run(`return redis.call('DEL', unpack(KEYS))`, keys, []); },
-    async uncount({ key, member }) { await run(`return redis.call('ZREM', KEYS[1], ARGV[1])`, [key], [member]); },
-    async createChallenge({ key, intentHash, ttlMs }) { await run(CREATE, [key], [intentHash, String(ttlMs)]); },
-    async markIssued({ key }) { await run(MARK, [key], []); },
+    async put({ key, ttlMs }) {
+      await run(PUT, [key], [ttlMs === undefined ? '' : String(ttlMs)]);
+    },
+    async remove({ keys }) {
+      await run(`return redis.call('DEL', unpack(KEYS))`, keys, []);
+    },
+    async uncount({ key, member }) {
+      await run(`return redis.call('ZREM', KEYS[1], ARGV[1])`, [key], [member]);
+    },
+    async createChallenge({ key, intentHash, ttlMs }) {
+      await run(CREATE, [key], [intentHash, String(ttlMs)]);
+    },
+    async markIssued({ key }) {
+      await run(MARK, [key], []);
+    },
     async challengeIntent({ key }) {
       const intent = await run(`return redis.call('HGET', KEYS[1], 'intent')`, [key], []);
       return typeof intent === 'string' ? intent : null;
     },
     async tryChallenge({ key, intentHash, maxTries }) {
-      const { state, rest: [last, issued] } = reply(await run(TRY, [key], [intentHash, String(maxTries)]));
+      const {
+        state,
+        rest: [last, issued],
+      } = reply(await run(TRY, [key], [intentHash, String(maxTries)]));
       if (state === 'ok') return { state, last: Number(last) === 1, issued: Number(issued) === 1 };
       if (isLost(state)) return { state };
       throw new Error(`Redis answered with an unknown state "${state}"`);
@@ -213,11 +256,17 @@ export function redisStorage({ run: send }: { readonly run: RedisEval }): Storag
 const shas = new Map<string, string>();
 
 /** Sends only the script's hash, and the full script if Redis hasn't seen it. */
-async function cached({ script, bySha, full }: {
-  readonly script: string; readonly bySha: (sha: string) => Promise<unknown>; readonly full: () => Promise<unknown>;
+async function cached({
+  script,
+  bySha,
+  full,
+}: {
+  readonly script: string;
+  readonly bySha: (sha: string) => Promise<unknown>;
+  readonly full: () => Promise<unknown>;
 }) {
   let sha = shas.get(script);
-  if (!sha) shas.set(script, sha = createHash('sha1').update(script).digest('hex'));
+  if (!sha) shas.set(script, (sha = createHash('sha1').update(script).digest('hex')));
   try {
     return await bySha(sha);
   } catch (error) {
@@ -240,15 +289,21 @@ export interface NodeRedisLike {
 /* eslint-enable no-restricted-syntax */
 
 /** Adapter for ioredis. */
-export const fromIoredis = ({ client }: { readonly client: IoredisLike }): RedisEval => ({ script, keys, args }) => cached({
-  script,
-  bySha: (sha) => client.evalsha(sha, keys.length, ...keys, ...args),
-  full: () => client.eval(script, keys.length, ...keys, ...args),
-});
+export const fromIoredis =
+  ({ client }: { readonly client: IoredisLike }): RedisEval =>
+  ({ script, keys, args }) =>
+    cached({
+      script,
+      bySha: (sha) => client.evalsha(sha, keys.length, ...keys, ...args),
+      full: () => client.eval(script, keys.length, ...keys, ...args),
+    });
 
 /** Adapter for node-redis (the "redis" package). */
-export const fromNodeRedis = ({ client }: { readonly client: NodeRedisLike }): RedisEval => ({ script, keys, args }) => cached({
-  script,
-  bySha: (sha) => client.evalSha(sha, { keys: [...keys], arguments: [...args] }),
-  full: () => client.eval(script, { keys: [...keys], arguments: [...args] }),
-});
+export const fromNodeRedis =
+  ({ client }: { readonly client: NodeRedisLike }): RedisEval =>
+  ({ script, keys, args }) =>
+    cached({
+      script,
+      bySha: (sha) => client.evalSha(sha, { keys: [...keys], arguments: [...args] }),
+      full: () => client.eval(script, { keys: [...keys], arguments: [...args] }),
+    });

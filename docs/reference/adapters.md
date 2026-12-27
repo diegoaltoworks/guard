@@ -6,28 +6,28 @@ The core only makes decisions. Everything else is a **port** that you plug an **
 
 ## Imports
 
-| Import | Gives you |
-|---|---|
-| `@diegoaltoworks/guard` | `createGuard`, and all the types |
-| `@diegoaltoworks/guard/flags` | `openFeatureStrategies`, `flaggedStrategies` |
-| `@diegoaltoworks/guard/memory` | `memoryStorage`, `memoryChallenge` |
-| `@diegoaltoworks/guard/redis` | `redisStorage`, `fromIoredis`, `fromNodeRedis` |
-| `@diegoaltoworks/guard/postgres` | `postgresStorage` |
-| `@diegoaltoworks/guard/mysql` | `mysqlStorage` |
-| `@diegoaltoworks/guard/mongodb` | `mongoStorage` |
-| `@diegoaltoworks/guard/dynamodb` | `dynamoStorage` |
-| `@diegoaltoworks/guard/sqlite` | `sqliteStorage` |
-| `@diegoaltoworks/guard/storage` | `storageFrom`, `byVersion`, to write your own |
-| `@diegoaltoworks/guard/local-issuer` | `localIssuer` |
-| `@diegoaltoworks/guard/stored-code` | `storedCode` |
-| `@diegoaltoworks/guard/remote-issuer` | `remoteIssuer` |
-| `@diegoaltoworks/guard/guard-service` | `guardService`, `appsByToken`, to put a guard behind HTTP |
-| `@diegoaltoworks/guard/remote-guard` | `remoteGuard`, to call it, and `HttpError` |
-| `@diegoaltoworks/guard/rate-limiter-flexible` | `fromRateLimiterFlexible` |
-| `@diegoaltoworks/guard/opentelemetry` | `openTelemetryMetrics` |
-| `@diegoaltoworks/guard/prometheus` | `prometheusMetrics` |
-| `@diegoaltoworks/guard/loggers` | `jsonLogger`, `fromPino`, `fromWinston` |
-| `@diegoaltoworks/guard/testing` | `storageContract` |
+| Import                                        | Gives you                                                 |
+| --------------------------------------------- | --------------------------------------------------------- |
+| `@diegoaltoworks/guard`                       | `createGuard`, and all the types                          |
+| `@diegoaltoworks/guard/flags`                 | `openFeatureStrategies`, `flaggedStrategies`              |
+| `@diegoaltoworks/guard/memory`                | `memoryStorage`, `memoryChallenge`                        |
+| `@diegoaltoworks/guard/redis`                 | `redisStorage`, `fromIoredis`, `fromNodeRedis`            |
+| `@diegoaltoworks/guard/postgres`              | `postgresStorage`                                         |
+| `@diegoaltoworks/guard/mysql`                 | `mysqlStorage`                                            |
+| `@diegoaltoworks/guard/mongodb`               | `mongoStorage`                                            |
+| `@diegoaltoworks/guard/dynamodb`              | `dynamoStorage`                                           |
+| `@diegoaltoworks/guard/sqlite`                | `sqliteStorage`                                           |
+| `@diegoaltoworks/guard/storage`               | `storageFrom`, `byVersion`, to write your own             |
+| `@diegoaltoworks/guard/local-issuer`          | `localIssuer`                                             |
+| `@diegoaltoworks/guard/stored-code`           | `storedCode`                                              |
+| `@diegoaltoworks/guard/remote-issuer`         | `remoteIssuer`                                            |
+| `@diegoaltoworks/guard/guard-service`         | `guardService`, `appsByToken`, to put a guard behind HTTP |
+| `@diegoaltoworks/guard/remote-guard`          | `remoteGuard`, to call it, and `HttpError`                |
+| `@diegoaltoworks/guard/rate-limiter-flexible` | `fromRateLimiterFlexible`                                 |
+| `@diegoaltoworks/guard/opentelemetry`         | `openTelemetryMetrics`                                    |
+| `@diegoaltoworks/guard/prometheus`            | `prometheusMetrics`                                       |
+| `@diegoaltoworks/guard/loggers`               | `jsonLogger`, `fromPino`, `fromWinston`                   |
+| `@diegoaltoworks/guard/testing`               | `storageContract`                                         |
 
 Most have a page of their own: [Storage](storage.md), [Guard service](guard-service.md), [Challenges](challenges.md) and [Metrics, logs and events](metrics.md).
 

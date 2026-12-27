@@ -33,7 +33,9 @@ export interface ServiceProblem {
 export interface GuardServiceOptions<A extends ActionName = ActionName> {
   readonly guard: Guard<A>;
   /** Which app is calling. Undefined refuses it. `appsByToken` makes one. */
-  readonly appOf: (from: { readonly request: IncomingMessage }) => CallingApp<A> | undefined | Promise<CallingApp<A> | undefined>;
+  readonly appOf: (from: {
+    readonly request: IncomingMessage;
+  }) => CallingApp<A> | undefined | Promise<CallingApp<A> | undefined>;
   /** Largest body accepted. Default 65536. */
   readonly maxBytes?: number;
   /** Called for every reply that is not a result. Log it: the app is told only the status. */
@@ -41,7 +43,11 @@ export interface GuardServiceOptions<A extends ActionName = ActionName> {
 }
 
 type Body = Readonly<Record<string, unknown>>;
-interface Reply { readonly status: number; readonly body?: unknown; readonly error?: unknown }
+interface Reply {
+  readonly status: number;
+  readonly body?: unknown;
+  readonly error?: unknown;
+}
 
 /**
  * Puts a guard behind HTTP, for `remoteGuard` to call. Only this service needs the storage and the secrets.
@@ -51,12 +57,18 @@ interface Reply { readonly status: number; readonly body?: unknown; readonly err
  *
  * Works with `node:http`, or as a route in Express if nothing has read the body first.
  */
-export function guardService<A extends ActionName>(
-  { guard, appOf, maxBytes = 65_536, onProblem }: GuardServiceOptions<A>,
-): RequestListener {
+export function guardService<A extends ActionName>({
+  guard,
+  appOf,
+  maxBytes = 65_536,
+  onProblem,
+}: GuardServiceOptions<A>): RequestListener {
   const calls = uncheckedGuard(guard);
 
-  async function answer(request: IncomingMessage, seen: { call?: ServiceCall | ServiceAdminCall; app?: string }): Promise<Reply> {
+  async function answer(
+    request: IncomingMessage,
+    seen: { call?: ServiceCall | ServiceAdminCall; app?: string },
+  ): Promise<Reply> {
     const [, call] = /\/v1\/(\w+)$/.exec(request.url ?? '') ?? [];
     if (request.method !== 'POST' || !(guarded(call) || admin(call))) return { status: 404 };
     seen.call = call;
@@ -78,7 +90,8 @@ export function guardService<A extends ActionName>(
     if (admin(call)) {
       const { signal, value, duration } = body;
       const timed = typeof duration === 'string' || typeof duration === 'number';
-      if (!isText(signal) || !isText(value) || !(timed || duration === undefined)) return { status: 400 };
+      if (!isText(signal) || !isText(value) || !(timed || duration === undefined))
+        return { status: 400 };
       try {
         if (timed || call === 'block') toMs(duration);
       } catch (error) {
@@ -91,7 +104,7 @@ export function guardService<A extends ActionName>(
     if (!isRecord(intent) || !isText(intent['action'])) return { status: 400 };
     if (!may(app, intent['action'], call)) return { status: 403 };
     try {
-      return { status: 200, body: await calls[call](argsFrom(body)) ?? {} };
+      return { status: 200, body: (await calls[call](argsFrom(body))) ?? {} };
     } catch (error) {
       // Storage errors become results. What is thrown is a mistake in the call.
       return { status: 400, error };
@@ -100,10 +113,17 @@ export function guardService<A extends ActionName>(
 
   async function handle(request: IncomingMessage, response: ServerResponse) {
     const seen: { call?: ServiceCall | ServiceAdminCall; app?: string } = {};
-    const reply = await answer(request, seen).catch((error: unknown): Reply => ({ status: 500, error }));
-    response.writeHead(reply.status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    const reply = await answer(request, seen).catch((error: unknown): Reply => ({
+      status: 500,
+      error,
+    }));
+    response.writeHead(reply.status, {
+      'content-type': 'application/json',
+      'cache-control': 'no-store',
+    });
     response.end(JSON.stringify(reply.body ?? {}));
-    if (reply.status !== 200) quietly(() => onProblem?.({ status: reply.status, ...seen, error: reply.error }));
+    if (reply.status !== 200)
+      quietly(() => onProblem?.({ status: reply.status, ...seen, error: reply.error }));
   }
   return (request, response) => void handle(request, response).catch(() => response.destroy());
 }
@@ -111,7 +131,9 @@ export function guardService<A extends ActionName>(
 const isText = (v: unknown): v is string => typeof v === 'string' && v !== '';
 
 function may(app: CallingApp, action: string, call: ServiceCall): boolean {
-  const listed = new Map<string, readonly ServiceCall[] | undefined>(Object.entries(app.can)).get(action);
+  const listed = new Map<string, readonly ServiceCall[] | undefined>(Object.entries(app.can)).get(
+    action,
+  );
   return listed?.includes(call) ?? false;
 }
 
@@ -146,16 +168,20 @@ export interface AppWithTokens<A extends ActionName = ActionName> extends Callin
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** Knows each app by the token in `authorization: Bearer ...`. */
-export function appsByToken<A extends ActionName = ActionName>(
-  { apps }: { readonly apps: readonly AppWithTokens<A>[] },
-): GuardServiceOptions<A>['appOf'] {
+export function appsByToken<A extends ActionName = ActionName>({
+  apps,
+}: {
+  readonly apps: readonly AppWithTokens<A>[];
+}): GuardServiceOptions<A>['appOf'] {
   // Looked up by its hash, so how long it takes says nothing about the token.
   const known = new Map<string, CallingApp<A>>();
   for (const { tokens, ...app } of apps) {
     if (tokens.length === 0) throw new Error(`${app.name} has no token`);
     for (const token of tokens) {
-      if (!isSecret(token)) throw new Error(`A token for ${app.name} is shorter than 32 characters`);
-      if (known.has(digest(token))) throw new Error(`${app.name} has a token that is already in use`);
+      if (!isSecret(token))
+        throw new Error(`A token for ${app.name} is shorter than 32 characters`);
+      if (known.has(digest(token)))
+        throw new Error(`${app.name} has a token that is already in use`);
       known.set(digest(token), app);
     }
   }

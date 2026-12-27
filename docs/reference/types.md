@@ -16,18 +16,25 @@ declare module '@diegoaltoworks/guard' {
     withdraw: { resource: 'account'; metadata: { amount: number } };
     lookup: { resource: 'order' };
   }
-  interface Signals { partner?: string | undefined }
-  interface Challenges { emailCode: true; smsCode: true }
-  interface Limiters { global: true }
+  interface Signals {
+    partner?: string | undefined;
+  }
+  interface Challenges {
+    emailCode: true;
+    smsCode: true;
+  }
+  interface Limiters {
+    global: true;
+  }
 }
 ```
 
-| Declare | You get |
-|---|---|
-| `Actions` | Only these actions. Each has exactly this resource and this metadata |
-| `Signals` | Your own signals, in `signals`, `per` and `escalation` |
-| `Challenges` | Only these names in `challenge.by`, and each must be supplied |
-| `Limiters` | Only these names in `limiter`, and each must be supplied |
+| Declare      | You get                                                              |
+| ------------ | -------------------------------------------------------------------- |
+| `Actions`    | Only these actions. Each has exactly this resource and this metadata |
+| `Signals`    | Your own signals, in `signals`, `per` and `escalation`               |
+| `Challenges` | Only these names in `challenge.by`, and each must be supplied        |
+| `Limiters`   | Only these names in `limiter`, and each must be supplied             |
 
 Until you declare actions, challenges or limiters, any name is allowed. Metadata is then unknown JSON, so check a field before you use it. Signals are always checked. [examples/registry.ts](../../examples/registry.ts) is a complete one.
 
@@ -47,7 +54,9 @@ Give the variable a type. Without it, TypeScript reads `action` as any text at a
 
 ```ts
 const intent: Intent<'withdraw'> = {
-  resource: 'account', subject: 'user-42', action: 'withdraw',
+  resource: 'account',
+  subject: 'user-42',
+  action: 'withdraw',
   metadata: { amount: 240 },
 };
 ```
@@ -66,19 +75,19 @@ return done();
 
 ## What does not compile
 
-| Mistake | Why |
-|---|---|
-| `per: 'devise'` | Not a signal |
-| `level: 'sensitive'` with no `challenge` | It could never be allowed |
+| Mistake                                             | Why                                           |
+| --------------------------------------------------- | --------------------------------------------- |
+| `per: 'devise'`                                     | Not a signal                                  |
+| `level: 'sensitive'` with no `challenge`            | It could never be allowed                     |
 | `onStorageError: 'allowed'` on a sensitive strategy | It would let everyone in when storage is down |
-| `limits: []` or `steps: []` | There must be at least one |
-| `count: 'failures'` with no `onHit` | A failure limit must escalate or protect |
-| `count: 'distinct'` with `per: 'subject'` | Always one |
-| `protectFor` without `onHit: 'protect'` | It would do nothing |
-| `window: '1 minute'` | Not a duration |
-| A `Date` or `undefined` in `metadata` | It cannot be hashed faithfully |
-| A result with both `challenge` and `retryAfter` | There is one thing to do next, never two |
-| `run` with no `act` | It would use up the grant for nothing |
+| `limits: []` or `steps: []`                         | There must be at least one                    |
+| `count: 'failures'` with no `onHit`                 | A failure limit must escalate or protect      |
+| `count: 'distinct'` with `per: 'subject'`           | Always one                                    |
+| `protectFor` without `onHit: 'protect'`             | It would do nothing                           |
+| `window: '1 minute'`                                | Not a duration                                |
+| A `Date` or `undefined` in `metadata`               | It cannot be hashed faithfully                |
+| A result with both `challenge` and `retryAfter`     | There is one thing to do next, never two      |
+| `run` with no `act`                                 | It would use up the grant for nothing         |
 
 ## What is checked when it runs
 

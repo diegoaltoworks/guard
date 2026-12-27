@@ -49,9 +49,7 @@ const guard = createGuard({
   strategies: {
     changeEmail: {
       level: 'sensitive',
-      limits: [
-        { per: 'device', max: 5, window: '1h' },
-      ],
+      limits: [{ per: 'device', max: 5, window: '1h' }],
       challenge: {
         by: localIssuer({
           secret: process.env.CODE_SECRET!,
@@ -106,26 +104,26 @@ await saveEmail(newEmail);
 
 Each call returns a result, and `allowed` is always there. When it is `false`, the rest of the result says what to do next:
 
-| The result has | What the client does |
-|---|---|
-| `challenge` | Asks for the code, then calls again |
-| `retryAfter` | Waits that many seconds |
-| Only `allowed` | Stops |
+| The result has | What the client does                |
+| -------------- | ----------------------------------- |
+| `challenge`    | Asks for the code, then calls again |
+| `retryAfter`   | Waits that many seconds             |
+| Only `allowed` | Stops                               |
 
 [Getting started](docs/getting-started.md) builds this step by step, with nothing to set up.
 
 ## Documentation
 
-| | |
-|---|---|
-| [Getting started](docs/getting-started.md) | Your first protected action |
-| [How it works](docs/how-it-works.md) | The ideas, in one page |
-| [Guides](docs/guides/README.md) | How to do one thing: build the client, choose a challenge, change rules live |
-| [API](docs/reference/api.md) | Every method, and what it returns |
-| [Configuration](docs/reference/configuration.md) | Every setting and its default |
-| [Storage](docs/reference/storage.md) and [challenges](docs/reference/challenges.md) | What is included, and how to set it up |
-| [All reference pages](docs/reference/README.md) | Metrics, types, adapters and the glossary |
-| [Security](SECURITY.md) | What it doesn't do, and what you must get right |
+|                                                                                     |                                                                              |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [Getting started](docs/getting-started.md)                                          | Your first protected action                                                  |
+| [How it works](docs/how-it-works.md)                                                | The ideas, in one page                                                       |
+| [Guides](docs/guides/README.md)                                                     | How to do one thing: build the client, choose a challenge, change rules live |
+| [API](docs/reference/api.md)                                                        | Every method, and what it returns                                            |
+| [Configuration](docs/reference/configuration.md)                                    | Every setting and its default                                                |
+| [Storage](docs/reference/storage.md) and [challenges](docs/reference/challenges.md) | What is included, and how to set it up                                       |
+| [All reference pages](docs/reference/README.md)                                     | Metrics, types, adapters and the glossary                                    |
+| [Security](SECURITY.md)                                                             | What it doesn't do, and what you must get right                              |
 
 ## Is it right for you?
 

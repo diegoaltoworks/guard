@@ -14,11 +14,13 @@ const chrome = process.env.CHROME ?? 'google-chrome';
 const SCALE = 1.6;
 const AT_ONCE = 4;
 const assets = fileURLToPath(new URL('../assets/', import.meta.url));
-const svgs = join(assets, 'diagrams/svg'); const pngs = join(assets, 'diagrams/png');
+const svgs = join(assets, 'diagrams/svg');
+const pngs = join(assets, 'diagrams/png');
 
 const drawings = [
   ...readdirSync(join(assets, 'paths')).map((f) => [join(assets, 'paths', f), f]),
-  ...readdirSync(join(assets, 'diagrams')).filter((f) => f.endsWith('-light.svg'))
+  ...readdirSync(join(assets, 'diagrams'))
+    .filter((f) => f.endsWith('-light.svg'))
     .map((f) => [join(assets, 'diagrams', f), `overview-${f.replace('-light', '')}`]),
 ];
 for (const dir of [svgs, pngs]) mkdirSync(dir, { recursive: true });
@@ -31,8 +33,15 @@ const worker = async () => {
   for (let name = queue.shift(); name; name = queue.shift()) {
     const file = join(svgs, name);
     const [, width, height] = /viewBox="0 0 (\d+) (\d+)"/.exec(readFileSync(file, 'utf8'));
-    await run(chrome, ['--headless', '--hide-scrollbars', `--user-data-dir=${profile}`, `--force-device-scale-factor=${SCALE}`,
-      `--window-size=${width},${height}`, `--screenshot=${join(pngs, name.replace('.svg', '.png'))}`, pathToFileURL(file).href]);
+    await run(chrome, [
+      '--headless',
+      '--hide-scrollbars',
+      `--user-data-dir=${profile}`,
+      `--force-device-scale-factor=${SCALE}`,
+      `--window-size=${width},${height}`,
+      `--screenshot=${join(pngs, name.replace('.svg', '.png'))}`,
+      pathToFileURL(file).href,
+    ]);
   }
   rmSync(profile, { recursive: true, force: true });
 };

@@ -6,10 +6,15 @@ import { join } from 'node:path';
 
 const { name, exports } = JSON.parse(readFileSync('package.json', 'utf8'));
 const dir = mkdtempSync(join(tmpdir(), 'guard-package-'));
-const run = (command, args, cwd) => execFileSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+const run = (command, args, cwd) =>
+  execFileSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
 try {
-  const [{ filename, files }] = Object.values(JSON.parse(run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', dir])));
-  const odd = files.map((f) => f.path).filter((f) => !/^(dist\/|(README|CHANGELOG)\.md$|LICENSE$|package\.json$)/.test(f));
+  const [{ filename, files }] = Object.values(
+    JSON.parse(run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', dir])),
+  );
+  const odd = files
+    .map((f) => f.path)
+    .filter((f) => !/^(dist\/|(README|CHANGELOG)\.md$|LICENSE$|package\.json$)/.test(f));
   if (odd.length) throw new Error(`These should not be in the package: ${odd.join(', ')}`);
 
   writeFileSync(join(dir, 'package.json'), '{ "type": "module", "private": true }');
