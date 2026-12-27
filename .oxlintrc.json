@@ -183,7 +183,7 @@
       }
     },
     {
-      "files": ["src/ports/**", "src/adapters/**", "src/core/types.ts", "src/testing/**"],
+      "files": ["src/ports/**", "src/adapters/**", "src/testing/**"],
       "rules": {
         "no-restricted-syntax": [
           "error",
@@ -211,6 +211,12 @@
       }
     },
     {
+      "files": ["src/adapters/shared/**"],
+      "rules": {
+        "no-restricted-syntax": "off"
+      }
+    },
+    {
       "files": ["src/**"],
       "rules": {
         "typescript/consistent-type-assertions": [
@@ -222,7 +228,7 @@
       }
     },
     {
-      "files": ["src/core/typed.ts"],
+      "files": ["src/shared/typed.ts"],
       "rules": {
         "typescript/consistent-type-assertions": "off"
       }
@@ -251,6 +257,112 @@
         "typescript/only-throw-error": "off",
         "typescript/no-misused-spread": "off",
         "typescript/no-unnecessary-type-conversion": "off"
+      }
+    },
+    {
+      "files": ["src/core/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/adapters/**", "**/testing/**"],
+                "message": "The core imports ports and shared code only."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/ports/**", "src/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/adapters/**", "**/testing/**", "**/core/**", "!**/core/types.js"],
+                "message": "Only the types of the core may be used here."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/adapters/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/testing/**", "**/core/**", "!**/core/types.js"],
+                "message": "An adapter uses ports, shared code and the core's types. It never reaches inside the core."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/core/**"],
+      "rules": {
+        "no-restricted-syntax": [
+          "error",
+          {
+            "selector": "BinaryExpression MemberExpression[property.name=\"detail\"]",
+            "message": "`detail` is a label for events. Decide by `outcome`, or by a field with a type of its own."
+          },
+          {
+            "selector": "CallExpression > MemberExpression > MemberExpression[property.name=\"detail\"]",
+            "message": "`detail` is a label for events. Decide by `outcome`, or by a field with a type of its own."
+          },
+          {
+            "selector": "CallExpression > MemberExpression > ChainExpression MemberExpression[property.name=\"detail\"]",
+            "message": "`detail` is a label for events. Decide by `outcome`, or by a field with a type of its own."
+          },
+          {
+            "selector": "SwitchStatement > MemberExpression[property.name=\"detail\"]",
+            "message": "`detail` is a label for events. Decide by `outcome`, or by a field with a type of its own."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/core/types/**"],
+      "rules": {
+        "no-restricted-syntax": [
+          "error",
+          {
+            "selector": "TSMethodSignature[params.length>0] > :matches(Identifier[typeAnnotation.typeAnnotation.type=/Keyword$/], RestElement).params",
+            "message": "Take one object with named fields, not arguments in order."
+          },
+          {
+            "selector": "TSMethodSignature[params.length>1]",
+            "message": "Take one object with named fields, not arguments in order."
+          },
+          {
+            "selector": "TSFunctionType[params.length>1]",
+            "message": "Take one object with named fields, not arguments in order."
+          },
+          {
+            "selector": "ExportNamedDeclaration > FunctionDeclaration > Identifier.params",
+            "message": "Take one object with named fields, not arguments in order."
+          },
+          {
+            "selector": "ExportNamedDeclaration > FunctionDeclaration[params.length>1]",
+            "message": "Take one object with named fields, not arguments in order."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/core/observe.ts"],
+      "rules": {
+        "no-restricted-syntax": "off"
       }
     }
   ]

@@ -1,5 +1,5 @@
 import type { ActionName, From, LiveStrategy } from '../core/types.js';
-import { isKeyOf, isRecord } from '../core/typed.js';
+import { isKeyOf, isRecord } from '../shared/typed.js';
 import type { StrategiesPort } from '../ports/strategies.js';
 
 export interface FlaggedOptions<A extends ActionName> {

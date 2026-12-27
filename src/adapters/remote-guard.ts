@@ -1,9 +1,9 @@
-import { canonical } from '../core/canonical.js';
-import type { Guard } from '../core/guard.js';
-import { quietly } from '../core/observe.js';
-import { HttpError, poster } from '../core/post.js';
-import type { Remote } from '../core/post.js';
-import { isRecord } from '../core/typed.js';
+import { canonical } from '../shared/canonical.js';
+import type { Guard } from '../core/types.js';
+import { quietly } from '../shared/quietly.js';
+import { HttpError, poster } from './shared/post.js';
+import type { Remote } from './shared/post.js';
+import { isRecord } from '../shared/typed.js';
 import type { ActionName, Asker, Result, Stop } from '../core/types.js';
 
 export { HttpError };

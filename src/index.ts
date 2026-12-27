@@ -1,5 +1,4 @@
 export { createGuard } from './core/guard.js';
-export type { Guard, GuardOptions, LiveGuardOptions } from './core/guard.js';
 export type * from './core/types.js';
 export type * from './ports/storage.js';
 export type * from './ports/challenge.js';

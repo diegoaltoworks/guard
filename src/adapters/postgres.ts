@@ -1,5 +1,5 @@
-import { tableName } from '../core/rows.js';
-import { isRecord } from '../core/typed.js';
+import { tableName } from './shared/table-name.js';
+import { isRecord } from '../shared/typed.js';
 import type { StoragePort } from '../ports/storage.js';
 import { storageFrom } from './storage.js';
 

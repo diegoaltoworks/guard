@@ -1,4 +1,4 @@
-import { isRecord } from '../core/typed.js';
+import { isRecord } from '../shared/typed.js';
 import type { StoragePort } from '../ports/storage.js';
 import { byVersion, storageFrom } from './storage.js';
 

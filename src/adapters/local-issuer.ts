@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { isSecret } from '../core/typed.js';
+import { isSecret } from '../shared/typed.js';
 import type { Signals } from '../core/types.js';
 import type { ChallengePort, IssuedChallenge } from '../ports/challenge.js';
 

@@ -1,0 +1,96 @@
+/** Runs a call as a list of gates: an event for each one, then exactly one final event. */
+import type { EventsPort, GuardEvent, GuardedCall, Step } from '../ports/events.js';
+import { quietly } from '../shared/quietly.js';
+import type { Call } from './call.js';
+import { eventFields } from './finding.js';
+import type { Finding, Verdict } from './finding.js';
+import { toLogs, toMetrics } from './observe.js';
+import type { GuardOptions, Mode, Per, Result } from './types.js';
+
+export type Emit = (event: GuardEvent) => void;
+
+export function createEmit({
+  metrics,
+  logger,
+  onEvent,
+}: Pick<GuardOptions, 'metrics' | 'logger' | 'onEvent'>): Emit {
+  const sinks: readonly EventsPort[] = [
+    metrics ? toMetrics(metrics) : [],
+    logger ? toLogs(logger) : [],
+    onEvent ?? [],
+  ].flat();
+  return (event) => {
+    for (const sink of sinks) quietly(() => sink({ event: { ...event } }));
+  };
+}
+
+/** Makes one check and reports it. The signal it is about is added to the finding. */
+export type Gate = <F extends Finding>(gate: {
+  readonly step: Step;
+  readonly signal?: Per;
+  readonly check: () => Promise<F>;
+}) => Promise<F>;
+
+export interface Labels {
+  readonly call: Call;
+  readonly kind: GuardedCall;
+  readonly mode: Mode;
+}
+export const labelsFor = ({ call: { intent, correlationId }, kind, mode }: Labels) => ({
+  action: intent.action,
+  resource: intent.resource,
+  call: kind,
+  mode,
+  correlationId,
+});
+
+export async function runGates(
+  emit: Emit,
+  {
+    whenDown,
+    body,
+    ...about
+  }: Labels & {
+    /** The answer if the storage fails. */
+    readonly whenDown: Result;
+    readonly body: (gate: Gate) => Promise<Verdict>;
+  },
+): Promise<Result> {
+  const labels = labelsFor(about);
+  const gate: Gate = async ({ step, signal, check }) => {
+    const elapsed = stopwatch();
+    const by = signal === undefined ? {} : { signal };
+    try {
+      const finding = await check();
+      emit({ ...labels, step, ...by, ...eventFields(finding), durationMs: elapsed() });
+      return { ...by, ...finding };
+    } catch (error) {
+      const failure = { outcome: 'error', detail: 'storage_error', error } as const;
+      emit({ ...labels, step, ...by, ...failure, durationMs: elapsed() });
+      throw error;
+    }
+  };
+
+  const elapsed = stopwatch();
+  const verdict = await body(gate).catch((error: unknown): Verdict => ({
+    outcome: 'error',
+    detail: 'storage_error',
+    error,
+    result: whenDown,
+  }));
+  const { result } = verdict;
+  const status = result.allowed ? 'allowed' : 'denied';
+  emit({
+    ...labels,
+    ...eventFields(verdict),
+    ...(about.kind === 'report_failure' ? {} : { status }),
+    durationMs: elapsed(),
+  });
+  return { ...result };
+}
+
+/** How many ms have passed since it was made. */
+export function stopwatch() {
+  const started = performance.now();
+  return () => performance.now() - started;
+}

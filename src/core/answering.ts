@@ -1,0 +1,99 @@
+/** Checks an answer to a challenge, and gives a grant for a right one. */
+import { randomUUID } from 'node:crypto';
+import type { StoragePort } from '../ports/storage.js';
+import { isRecord } from '../shared/typed.js';
+import { isFilled } from './call.js';
+import type { Call } from './call.js';
+import { challenged, denied } from './finding.js';
+import type { Finding, Verdict } from './finding.js';
+import type { IssueQuota } from './issue-quota.js';
+import { describeChallenge } from './issuing.js';
+import { idOf } from './keys.js';
+import type { Keys } from './keys.js';
+import type { Run } from './pipeline.js';
+import { challengeOf } from './strategy/named-ports.js';
+import type { NamedPorts } from './strategy/named-ports.js';
+import { challengeSettings } from './strategy/settings.js';
+
+export interface AnswerFinding extends Finding {
+  /**
+   * right: there is a grant. wrong: it counts as a failure. exhausted: wrong, and it was the last try.
+   * unchecked: there was nothing to check it against, or the check failed, so it counts for nothing.
+   */
+  readonly answer: 'right' | 'wrong' | 'exhausted' | 'unchecked';
+  readonly result: Verdict['result'];
+}
+
+/** The answer as text. Plain JavaScript can send anything, and a code may arrive as a number. */
+function answerIn(sent: unknown): string {
+  const answer = isRecord(sent) ? sent['answer'] : undefined;
+  if (typeof answer === 'number') return String(answer);
+  return isFilled(answer) ? answer : '';
+}
+
+export function createAnswering({
+  storage,
+  keys,
+  ports,
+  quota,
+}: {
+  readonly storage: StoragePort;
+  readonly keys: Keys;
+  readonly ports: NamedPorts;
+  readonly quota: IssueQuota;
+}) {
+  async function grantFor(call: Call, id: string, grantMs: number): Promise<AnswerFinding> {
+    const grant = { id: `${id}.${randomUUID()}` };
+    const grantKey = keys.grant(grant.id);
+    const [passed] = await Promise.all([
+      grantKey !== undefined &&
+        storage.passChallenge({ key: keys.challenge(id), grantKey, grantMs }),
+      quota.remember(call),
+    ]);
+    if (!passed)
+      return { answer: 'unchecked', outcome: 'failed', detail: 'answer_missing', result: denied };
+    const result = { allowed: true, grant } as const;
+    return { answer: 'right', outcome: 'allowed', detail: 'answer_correct', result };
+  }
+
+  return {
+    async checkAnswer({ call, strategy }: Run, sent: unknown): Promise<AnswerFinding> {
+      const { maxTries, validForMs } = challengeSettings(strategy);
+      const unchecked = { answer: 'unchecked', outcome: 'failed', result: denied } as const;
+      const id = idOf(sent);
+      if (id === undefined) return { ...unchecked, detail: 'answer_missing' };
+
+      const key = keys.challenge(id);
+      const attempt = await storage.tryChallenge({ key, intentHash: keys.intent(call), maxTries });
+      if (attempt.state !== 'ok') {
+        if (attempt.state === 'missing') return { ...unchecked, detail: 'answer_missing' };
+        if (attempt.state === 'changed') return { ...unchecked, detail: 'intent_changed' };
+        // Tries that arrive together can pass the last one. Each is still a guess, so it counts.
+        return { ...unchecked, answer: 'exhausted', detail: 'answer_exhausted' };
+      }
+
+      const result = attempt.last ? denied : challenged(id);
+      const endIfLast = async () => {
+        if (attempt.last) await storage.remove({ keys: [key] });
+      };
+      let isRight: unknown;
+      try {
+        isRight = await challengeOf(strategy, ports).verify({
+          challenge: describeChallenge(call, id),
+          signals: call.signals,
+          answer: answerIn(sent),
+        });
+      } catch (error) {
+        await endIfLast();
+        return { ...unchecked, outcome: 'error', detail: 'verify_error', error, result };
+      }
+      // Nothing but true counts, whatever a port returns. And an answer counts only if the challenge was sent.
+      if (isRight === true && attempt.issued) return grantFor(call, id, validForMs);
+      await endIfLast();
+      return attempt.last
+        ? { answer: 'exhausted', outcome: 'failed', detail: 'answer_exhausted', result }
+        : { answer: 'wrong', outcome: 'failed', detail: 'answer_wrong', result };
+    },
+  };
+}
+export type Answering = ReturnType<typeof createAnswering>;

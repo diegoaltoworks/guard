@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
-import { toMs } from '../core/duration.js';
-import type { Guard } from '../core/guard.js';
-import { quietly } from '../core/observe.js';
-import { isRecord, isSecret, oneOf, uncheckedGuard } from '../core/typed.js';
+import { toMs } from '../shared/duration.js';
+import type { Guard } from '../core/types.js';
+import { quietly } from '../shared/quietly.js';
+import { isRecord, isSecret, oneOf, uncheckedGuard } from '../shared/typed.js';
 import type { ActionName } from '../core/types.js';
 
 const guarded = oneOf('request', 'respond', 'redeem', 'reportFailure');

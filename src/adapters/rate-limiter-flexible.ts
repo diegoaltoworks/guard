@@ -1,4 +1,4 @@
-import { isRecord } from '../core/typed.js';
+import { isRecord } from '../shared/typed.js';
 import type { LimiterPort } from '../ports/limiter.js';
 
 /** The part of a rate-limiter-flexible limiter this adapter uses. */

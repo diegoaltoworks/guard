@@ -1,6 +1,7 @@
 /** For writing your own storage. See docs/guides/write-a-storage-adapter.md */
 import { setTimeout as sleep } from 'node:timers/promises';
-import { parseRow, storageOn, tidy } from '../core/rows.js';
+import { parseRow, tidy } from './shared/rows/state.js';
+import { storageOn } from './shared/rows/storage.js';
 import type { StoragePort } from '../ports/storage.js';
 
 /** What is in the row now, and the store's own time in ms. No text if there is no such row. */

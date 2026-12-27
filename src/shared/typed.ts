@@ -1,5 +1,5 @@
 /** Narrowing from `unknown`. The only file with type assertions, so they can all be read together. */
-import type { Guard } from './guard.js';
+import type { Guard } from '../core/types.js';
 
 export const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);

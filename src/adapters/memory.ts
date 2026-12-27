@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import type { ChallengePort } from '../ports/challenge.js';
 import type { StoragePort } from '../ports/storage.js';
-import { emptyRow, storageOn, tidy } from '../core/rows.js';
-import type { RowState } from '../core/rows.js';
+import { emptyRow, tidy } from './shared/rows/state.js';
+import type { RowState } from './shared/rows/state.js';
+import { storageOn } from './shared/rows/storage.js';
 import { storedCode } from './stored-code.js';
 import type { CodeStore, StoredCodeOptions } from './stored-code.js';
 

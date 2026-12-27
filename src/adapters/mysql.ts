@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { tableName } from '../core/rows.js';
-import { isList, isRecord } from '../core/typed.js';
+import { tableName } from './shared/table-name.js';
+import { isList, isRecord } from '../shared/typed.js';
 import type { StoragePort } from '../ports/storage.js';
 import { storageFrom } from './storage.js';
 import type { Step } from './storage.js';

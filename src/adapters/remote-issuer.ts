@@ -1,6 +1,6 @@
-import { poster } from '../core/post.js';
-import type { Remote } from '../core/post.js';
-import { isRecord } from '../core/typed.js';
+import { poster } from './shared/post.js';
+import type { Remote } from './shared/post.js';
+import { isRecord } from '../shared/typed.js';
 import type { ChallengePort } from '../ports/challenge.js';
 
 export interface RemoteIssuerOptions extends Remote {}

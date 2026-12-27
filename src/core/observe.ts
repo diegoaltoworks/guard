@@ -3,15 +3,6 @@ import type { LoggerPort, LogLevel } from '../ports/logger.js';
 import { METRICS } from '../ports/metrics.js';
 import type { Labels, MetricsPort } from '../ports/metrics.js';
 
-/** Calls something that only reports. If it fails, nothing else may change. */
-export function quietly(report: () => unknown): void {
-  try {
-    Promise.resolve(report()).catch(() => {});
-  } catch {
-    /* ignored */
-  }
-}
-
 export function toMetrics(metrics: MetricsPort): EventsPort {
   return ({ event: e }) => {
     const seconds = e.durationMs / 1000;
