@@ -1,6 +1,6 @@
 /** For a store that compares versions instead of locking. */
 import { setTimeout as sleep } from 'node:timers/promises';
-import { newJob } from './job.js';
+import { createJob } from './job.js';
 import type { Job } from './job.js';
 import type { Update } from './update.js';
 
@@ -74,7 +74,7 @@ export function byVersion({ read, save, timeoutMs = 5_000 }: Versions): Update {
   }
 
   return ({ id, change }) => {
-    const { job, answer } = newJob({ change, timeoutMs });
+    const { job, answer } = createJob({ change, timeoutMs });
     const queue = waiting.get(id);
     if (queue) queue.push(job);
     else {

@@ -7,10 +7,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { StoragePort } from '../ports/storage.js';
-import { sourcesOf } from './call.js';
+import { findSources } from './call.js';
 import type { Call } from './call.js';
 import type { Keys } from './keys.js';
-import { challengeSettings } from './strategy/settings.js';
+import { buildChallengeSettings } from './strategy/settings.js';
 import type { Per, Strategy } from './types.js';
 
 /** How long a source is remembered for passing a challenge. */
@@ -35,7 +35,7 @@ export function createIssueQuota({
   readonly keys: Keys;
 }) {
   /** Takes one place in a source's window, and says whether that source has passed before. */
-  async function takeFrom(
+  async function countIssueFrom(
     source: Source,
     {
       call,
@@ -81,9 +81,13 @@ export function createIssueQuota({
 
   return {
     async take(call: Call, strategy: Strategy): Promise<Place> {
-      const { issueMax, issuePerSource, issueWindowMs: windowMs } = challengeSettings(strategy);
+      const {
+        issueMax,
+        issuePerSource,
+        issueWindowMs: windowMs,
+      } = buildChallengeSettings(strategy);
       const member = randomUUID();
-      const sources = sourcesOf(call);
+      const sources = findSources(call);
       const release = () =>
         Promise.all(
           [EVERYONE, ...sources].map((source) =>
@@ -92,10 +96,12 @@ export function createIssueQuota({
         );
 
       const share = { call, member, max: issuePerSource, windowMs };
-      const shares = await Promise.all(sources.map((source) => takeFrom(source, share)));
+      const shares = await Promise.all(sources.map((source) => countIssueFrom(source, share)));
       const longest = shares.filter((s) => s.isFull).sort((a, b) => b.retryMs - a.retryMs)[0];
       const needsTotal = !longest && !shares.some((s) => s.isKnown);
-      const total = needsTotal ? await takeFrom(EVERYONE, { ...share, max: issueMax }) : undefined;
+      const total = needsTotal
+        ? await countIssueFrom(EVERYONE, { ...share, max: issueMax })
+        : undefined;
 
       const full = longest ?? (total?.isFull ? total : undefined);
       if (full) await release();
@@ -105,7 +111,7 @@ export function createIssueQuota({
     /** Remembers whoever passed, so that nobody else can use up their challenges. */
     remember: (call: Call) =>
       Promise.all(
-        sourcesOf(call).map((source) =>
+        findSources(call).map((source) =>
           storage.put({ key: keys.issues(call, source, 'known'), ttlMs: KNOWN_MS }),
         ),
       ),

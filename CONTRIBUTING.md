@@ -66,6 +66,26 @@ CI runs all of them on every change, and a longer load every night.
 - **A fix comes with a test** that fails without it.
 - **A decision that shapes the package gets a record** in [docs/decisions](docs/decisions/README.md).
 
+## Names
+
+A function starts with a verb, and each verb means one thing. Reach for these first:
+
+| Verb                 | What the function does                                     |
+| -------------------- | ---------------------------------------------------------- |
+| `create`             | Makes an object with methods                               |
+| `build`              | Makes new data from parts, and changes nothing             |
+| `read`               | Takes a value out of something that arrived, and checks it |
+| `find`               | Looks for something that may not be there                  |
+| `require`            | The same, but throws if it isn't there                     |
+| `choose`             | Picks from a fixed list                                    |
+| `to`                 | Turns one form into another, such as `toMs`                |
+| `check`              | Throws on a mistake in the configuration or the code       |
+| `is`, `has` or `can` | Answers yes or no                                          |
+
+A function that writes to storage says so, such as `countIssueFrom` or `exchangeForGrant`.
+
+What users import is named for what it is, such as `redisStorage`, or for what it wraps, such as `fromPino`. Renaming one is a breaking change.
+
 ## Docs
 
 A change to behaviour carries its docs. `bun run check:docs` checks the links, the anchors, the [glossary](docs/reference/glossary.md) words, plain punctuation and sentence length in each `README.md`.

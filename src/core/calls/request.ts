@@ -1,5 +1,5 @@
 import { readCall } from '../call.js';
-import { allowed, denied, worst } from '../finding.js';
+import { allowed, denied, findWorst } from '../finding.js';
 import type { Verdict } from '../finding.js';
 import type { Grants } from '../grants.js';
 import type { Issuing } from '../issuing.js';
@@ -16,7 +16,7 @@ interface Parts {
 }
 
 export function createRequest({ handle, judge, grants, issuing }: Parts): Guard['request'] {
-  const checkGrant = ({ call, strategy, gate }: Run, grant: unknown) =>
+  const findGrant = ({ call, strategy, gate }: Run, grant: unknown) =>
     gate({
       step: 'grant',
       check: async () =>
@@ -32,9 +32,9 @@ export function createRequest({ handle, judge, grants, issuing }: Parts): Guard[
     const { strategy, gate } = run;
     const [findings, grant] = await together([
       judge.countRequest(run),
-      strategy.challenge && checkGrant(run, held.grant),
+      strategy.challenge && findGrant(run, held.grant),
     ]);
-    const stop = worst(findings);
+    const stop = findWorst(findings);
     if (stop) return stop;
 
     const escalated = findings.find((f) => f.outcome === 'challenged');

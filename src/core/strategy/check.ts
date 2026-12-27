@@ -3,7 +3,7 @@ import type { Strategy } from '../types.js';
 import { checkChallenge } from './check-challenge.js';
 import { checkEscalation } from './check-escalation.js';
 import { checkLimits } from './check-limits.js';
-import { checkerFor, textOrType } from './checker.js';
+import { createChecker, describeValue } from './checker.js';
 import type { Checker } from './checker.js';
 import type { NamedPorts } from './named-ports.js';
 
@@ -21,7 +21,7 @@ export function checkStrategy(
   ports: NamedPorts,
   others: () => Iterable<Strategy>,
 ): asserts value is Strategy {
-  const check = checkerFor(action);
+  const check = createChecker(action);
   const strategy = check.object(value, 'strategy', 'the strategy');
   checkLevel(check, strategy);
 
@@ -43,5 +43,5 @@ function checkLevel({ fail }: Checker, strategy: Readonly<Record<string, unknown
     fail("is sensitive, so it can't allow anything when storage is down");
   if (onStorageError !== undefined && !isStorageErrorResult(onStorageError))
     fail('has an unknown onStorageError');
-  if (mode !== undefined && !isMode(mode)) fail(`has an unknown mode "${textOrType(mode)}"`);
+  if (mode !== undefined && !isMode(mode)) fail(`has an unknown mode "${describeValue(mode)}"`);
 }

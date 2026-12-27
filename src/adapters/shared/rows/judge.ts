@@ -12,14 +12,14 @@ const isHard = ({ kind }: LadderStep) => kind === 'block' || kind === 'ban';
 export function judge(row: OpenRow, input: JudgeInput): Judgement {
   const { counts } = row;
   const { mode, keys } = input;
-  const ladder = ladderOn(row, input);
+  const ladder = createLadder(row, input);
   const { say } = ladder;
 
   if (counts.has(keys.ban)) return say('ban', { retryMs: counts.left(keys.ban) });
   if (counts.has(keys.block)) return say('block', { retryMs: counts.left(keys.block) });
   if (mode === 'check') return say('ok');
 
-  const active = activePenalty(row, input);
+  const active = findActivePenalty(row, input);
   const unchanged = () =>
     active ? say(active, { retryMs: active === 'wait' ? counts.left(keys.wait) : 0 }) : say('ok');
   if (mode === 'peek') return unchanged();
@@ -31,10 +31,10 @@ export function judge(row: OpenRow, input: JudgeInput): Judgement {
   return ladder.strike();
 }
 
-type Ladder = ReturnType<typeof ladderOn>;
+type Ladder = ReturnType<typeof createLadder>;
 
 /** Moves up the ladder, and words the answers. */
-function ladderOn({ counts, now }: OpenRow, { keys, ladder, memoryMs }: JudgeInput) {
+function createLadder({ counts, now }: OpenRow, { keys, ladder, memoryMs }: JudgeInput) {
   const say = (state: Judgement['state'], more: Partial<Judgement> = {}): Judgement => ({
     state,
     started: false,
@@ -75,7 +75,7 @@ function ladderOn({ counts, now }: OpenRow, { keys, ladder, memoryMs }: JudgeInp
   };
 }
 
-function activePenalty({ counts }: OpenRow, { keys }: JudgeInput) {
+function findActivePenalty({ counts }: OpenRow, { keys }: JudgeInput) {
   if (counts.has(keys.wait)) return 'wait';
   return counts.has(keys.challenge) ? 'challenge' : undefined;
 }
@@ -103,7 +103,7 @@ function ignorePenalty(
 }
 
 /** What is still in a rolling window. */
-function marksIn({ windows, now }: OpenRow, { key, windowMs }: Window): Marks {
+function findMarks({ windows, now }: OpenRow, { key, windowMs }: Window): Marks {
   return Object.entries(windows.get(key)?.marks ?? {}).filter(([, at]) => at > now - windowMs);
 }
 const keepMarks = ({ windows, now }: OpenRow, { key, windowMs }: Window, marks: Marks) =>
@@ -121,7 +121,7 @@ function countFailure(
 ): Judgement {
   let result: Judgement | undefined;
   for (const window of input.windows) {
-    const others = marksIn(row, window).filter(([member]) => member !== window.member);
+    const others = findMarks(row, window).filter(([member]) => member !== window.member);
     const marks: Marks = [...others, [window.member, row.now]];
     if (marks.length < window.max) {
       keepMarks(row, window, marks);
@@ -141,7 +141,7 @@ function countFailure(
 /** Counts against each window in turn, and stops at the first one that refuses. */
 function countRequest(row: OpenRow, input: JudgeInput, { say, strike }: Ladder): Judgement {
   for (const window of input.windows) {
-    const marks = marksIn(row, window);
+    const marks = findMarks(row, window);
     if (marks.some(([member]) => member === window.member)) continue;
     if (marks.length < window.max) {
       keepMarks(row, window, [...marks, [window.member, row.now]]);

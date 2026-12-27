@@ -15,7 +15,7 @@ import type {
 export const isExternal = (l: Limit): l is ExternalLimit => l.limiter !== undefined;
 export const isBuiltIn = (l: Limit): l is BuiltInLimit => !isExternal(l);
 
-export function challengeSettings({ challenge: c, level }: Strategy) {
+export function buildChallengeSettings({ challenge: c, level }: Strategy) {
   const issueMax = c?.issues?.max ?? 5;
   return {
     discreet: c?.discreet ?? level === 'open',
@@ -28,14 +28,14 @@ export function challengeSettings({ challenge: c, level }: Strategy) {
   } as const;
 }
 
-export const windowName = (action: string, count: BuiltInLimit['count'], window: unknown) =>
+export const buildWindowName = (action: string, count: BuiltInLimit['count'], window: unknown) =>
   `action:${action}:${count ?? 'attempts'}:${String(toMs(window))}`;
 
-export const allowance = (value: Allowance | undefined, max: number, window: Duration) =>
+export const buildAllowance = (value: Allowance | undefined, max: number, window: Duration) =>
   typeof value === 'object' ? value : { max: value ?? max, window };
 
 /** The signals that have a ladder. */
-export const ladderSignals = (strategy: Strategy): readonly Per[] =>
+export const findLadderSignals = (strategy: Strategy): readonly Per[] =>
   entriesOf(strategy.escalation ?? {}).flatMap(([signal, ladder]) => (ladder ? [signal] : []));
 
 const isTimed = oneOf('wait', 'block', 'ban');

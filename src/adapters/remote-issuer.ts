@@ -1,4 +1,4 @@
-import { poster } from './shared/post.js';
+import { createPoster } from './shared/post.js';
 import type { Remote } from './shared/post.js';
 import { isRecord } from '../shared/typed.js';
 import type { ChallengePort } from '../ports/challenge.js';
@@ -14,7 +14,7 @@ export interface RemoteIssuerOptions extends Remote {}
  * Anything else counts as a failure, and a failure never grants access.
  */
 export function remoteIssuer({ ...options }: RemoteIssuerOptions): ChallengePort {
-  const post = poster({ ...options, name: 'The issuer' });
+  const post = createPoster({ ...options, name: 'The issuer' });
   /** One yes or no, by name. */
   const ask = async (path: 'issue' | 'verify', body: unknown, name: 'sent' | 'verified') => {
     const said = await post({ path, body });

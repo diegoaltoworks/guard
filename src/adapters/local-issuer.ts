@@ -24,14 +24,14 @@ export function localIssuer({ secret, send, digits = 6 }: LocalIssuerOptions): C
   if (!isSecret(secret)) throw new Error('secret must be at least 32 characters');
   if (!Number.isInteger(digits) || digits < 6 || digits > 10)
     throw new Error('digits must be from 6 to 10');
-  const codeFor = (id: string) => {
+  const buildCode = (id: string) => {
     const bytes = createHmac('sha256', secret).update(`local-issuer:${id}`).digest();
     return String(bytes.readUIntBE(0, 6) % 10 ** digits).padStart(digits, '0');
   };
   return {
-    issue: ({ challenge, signals }) => send({ code: codeFor(challenge.id), challenge, signals }),
+    issue: ({ challenge, signals }) => send({ code: buildCode(challenge.id), challenge, signals }),
     async verify({ challenge: { id }, answer }) {
-      const expected = Buffer.from(codeFor(id));
+      const expected = Buffer.from(buildCode(id));
       const given = Buffer.from(answer.replace(/\s/g, ''));
       return given.length === expected.length && timingSafeEqual(given, expected);
     },

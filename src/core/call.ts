@@ -1,7 +1,7 @@
 /** One call to the guard: what is wanted, who wants it, and every signal it carries. */
-import { canonical } from '../shared/canonical.js';
+import { toCanonical } from '../shared/canonical.js';
 import { entriesOf, isRecord } from '../shared/typed.js';
-import { ladderSignals } from './strategy/settings.js';
+import { findLadderSignals } from './strategy/settings.js';
 import type { Asker, From, Intent, Per, Strategy } from './types.js';
 
 export interface Call extends From {
@@ -41,7 +41,7 @@ export function checkIntent(intent: Intent) {
     throw new Error('intent.resource must name a kind of thing, such as "account"');
   if (metadata !== undefined && (typeof metadata !== 'object' || Array.isArray(metadata)))
     throw new Error('intent.metadata must be an object');
-  canonical(metadata ?? {}); // throws on anything that can't be hashed faithfully
+  toCanonical(metadata ?? {}); // throws on anything that can't be hashed faithfully
 }
 
 export function checkSignalNames({ signals }: Call) {
@@ -50,27 +50,27 @@ export function checkSignalNames({ signals }: Call) {
 }
 
 /** Order 123 and payment 123 are different subjects. */
-export const subjectOf = ({ intent }: Call) => `${intent.resource}:${intent.subject}`;
+export const buildSubject = ({ intent }: Call) => `${intent.resource}:${intent.subject}`;
 
 /** Every signal this call has, by name. Empty ones, and anything that isn't text, count as missing. */
-export function signalsOf(call: Call): readonly SignalValue[] {
+export function buildSignals(call: Call): readonly SignalValue[] {
   const { ip, userAgent } = call.signals;
   const ipAgent = isFilled(ip) && isFilled(userAgent) ? JSON.stringify([ip, userAgent]) : undefined;
   return entriesOf<Per, unknown>({
     ...call.signals,
     ipAgent,
-    subject: subjectOf(call),
+    subject: buildSubject(call),
     action: call.intent.action,
   }).flatMap(([name, value]) => (isFilled(value) ? [[name, value] as const] : []));
 }
 
 /** What tells one caller from another. The rest are shared by many people, or easy to change. */
-export const sourcesOf = (call: Call) =>
-  signalsOf(call).filter(([signal]) => signal === 'device' || signal === 'ip');
+export const findSources = (call: Call) =>
+  buildSignals(call).filter(([signal]) => signal === 'device' || signal === 'ip');
 
 /** What the strategy asks about and this call doesn't say. Without it, a check can't be made. */
-export function missingFrom(call: Call, strategy: Strategy): readonly Per[] {
-  const present = new Set(signalsOf(call).map(([signal]) => signal));
-  const needed = new Set([...strategy.limits.map((l) => l.per), ...ladderSignals(strategy)]);
+export function findMissingSignals(call: Call, strategy: Strategy): readonly Per[] {
+  const present = new Set(buildSignals(call).map(([signal]) => signal));
+  const needed = new Set([...strategy.limits.map((l) => l.per), ...findLadderSignals(strategy)]);
   return [...needed].filter((signal) => !present.has(signal));
 }

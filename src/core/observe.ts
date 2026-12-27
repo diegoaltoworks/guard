@@ -34,14 +34,14 @@ export function toLogs(logger: LoggerPort): EventsPort {
     const { durationMs, ...rest } = e;
     const message = ['guard', e.action, e.call, e.step, e.outcome].filter(Boolean).join(' ');
     logger.log({
-      level: levelOf(e),
+      level: chooseLevel(e),
       message,
       fields: { ...rest, durationMs: Math.round(durationMs * 1000) / 1000 },
     });
   };
 }
 
-function levelOf(e: GuardEvent): LogLevel {
+function chooseLevel(e: GuardEvent): LogLevel {
   if (e.outcome === 'error') return 'error';
   if (e.step) return 'debug';
   const serious =

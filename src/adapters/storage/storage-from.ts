@@ -1,11 +1,11 @@
 import type { StoragePort } from '../../ports/storage.js';
 import { parseRow, tidy } from '../shared/rows/state.js';
-import { storageOn } from '../shared/rows/storage.js';
+import { createRowStorage } from '../shared/rows/storage.js';
 import type { Update } from './update.js';
 
 /** Storage from one function. See docs/guides/write-a-storage-adapter.md */
 export const storageFrom = ({ update }: { readonly update: Update }): StoragePort =>
-  storageOn((id, work) =>
+  createRowStorage((id, work) =>
     update({
       id,
       change: ({ text, now }) => {

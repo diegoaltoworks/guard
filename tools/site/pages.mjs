@@ -96,7 +96,7 @@ export const NAMES = {
   'src/README.md': 'Inside the source',
 };
 /** What a page is called in an address: `#guides`, `#ref-api`. */
-export const idOf = (f) =>
+export const buildPageId = (f) =>
   ({
     'README.md': 'overview',
     'docs/README.md': 'docs',

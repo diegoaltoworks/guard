@@ -28,7 +28,7 @@ export class HttpError extends Error {
 }
 
 /** Posts JSON to one service, and reads its JSON reply. Never repeats a call: the first may have been received. */
-export function poster({
+export function createPoster({
   url,
   headers,
   timeoutMs = 5_000,

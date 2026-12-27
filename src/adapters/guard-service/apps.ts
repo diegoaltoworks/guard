@@ -22,7 +22,7 @@ export type AppOf<A extends ActionName = ActionName> = (from: {
   readonly request: IncomingMessage;
 }) => CallingApp<A> | undefined | Promise<CallingApp<A> | undefined>;
 
-export function may(app: CallingApp, action: string, call: ServiceCall): boolean {
+export function canCall(app: CallingApp, action: string, call: ServiceCall): boolean {
   const listed = new Map<string, readonly ServiceCall[] | undefined>(Object.entries(app.can)).get(
     action,
   );

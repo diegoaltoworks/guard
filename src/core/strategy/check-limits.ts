@@ -1,9 +1,9 @@
 import { oneOf, isRecord } from '../../shared/typed.js';
-import { textOrType } from './checker.js';
+import { describeValue } from './checker.js';
 import type { Checker } from './checker.js';
 import { findLimiter } from './named-ports.js';
 import type { NamedPorts } from './named-ports.js';
-import { windowName } from './settings.js';
+import { buildWindowName } from './settings.js';
 
 const isOnHit = oneOf('wait', 'escalate', 'protect');
 const isCount = oneOf('attempts', 'distinct', 'failures');
@@ -39,7 +39,8 @@ function checkLimit(
   const { per, onHit, count, max, window, protectFor, limiter } = limit;
 
   if (typeof per !== 'string' || !per) return fail('has a limit without a "per"');
-  if (onHit !== undefined && !isOnHit(onHit)) fail(`has an unknown onHit "${textOrType(onHit)}"`);
+  if (onHit !== undefined && !isOnHit(onHit))
+    fail(`has an unknown onHit "${describeValue(onHit)}"`);
   if (onHit === 'escalate' && ladders[per] === undefined) fail(`needs an escalation for "${per}"`);
   if (isExternal) {
     if (!findLimiter(limiter, ports)) fail(`uses an unknown limiter for "${per}"`);
@@ -48,7 +49,7 @@ function checkLimit(
   }
 
   if (count !== undefined && !isCount(count))
-    return fail(`has an unknown count "${textOrType(count)}"`);
+    return fail(`has an unknown count "${describeValue(count)}"`);
   check.whole(max, 1, 'max');
   if (count === 'failures' && (onHit ?? 'wait') === 'wait')
     fail('has a failure limit, which needs onHit "escalate" or "protect"');
@@ -58,5 +59,5 @@ function checkLimit(
   if (protectFor !== undefined && onHit !== 'protect')
     fail('has protectFor on a limit that does not protect');
   check.duration(protectFor);
-  return { per, key: `${per}:${windowName(action, count, window)}` };
+  return { per, key: `${per}:${buildWindowName(action, count, window)}` };
 }

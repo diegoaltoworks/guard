@@ -2,7 +2,7 @@
 import type { Guard } from '../../core/types.js';
 import { toMs } from '../../shared/duration.js';
 import { isRecord, oneOf, uncheckedGuard } from '../../shared/typed.js';
-import { may } from './apps.js';
+import { canCall } from './apps.js';
 import type { CallingApp, ServiceAdminCall, ServiceCall } from './apps.js';
 import type { Fields, Reply } from './body.js';
 
@@ -10,7 +10,7 @@ const isGuarded = oneOf('request', 'respond', 'redeem', 'reportFailure');
 export const isAdmin = oneOf('ban', 'unban', 'block', 'unblock');
 
 /** The call that a path names. */
-export function callIn(url = ''): ServiceCall | ServiceAdminCall | undefined {
+export function readCallName(url = ''): ServiceCall | ServiceAdminCall | undefined {
   const [, name] = /\/v1\/(\w+)$/.exec(url) ?? [];
   return isGuarded(name) || isAdmin(name) ? name : undefined;
 }
@@ -33,9 +33,9 @@ export function createCalls<A extends string>(guard: Guard<A>) {
     async guarded(name: ServiceCall, app: CallingApp, fields: Fields): Promise<Reply> {
       const { intent } = fields;
       if (!isRecord(intent) || !isText(intent['action'])) return { status: 400 };
-      if (!may(app, intent['action'], name)) return { status: 403 };
+      if (!canCall(app, intent['action'], name)) return { status: 403 };
       try {
-        return { status: 200, body: (await calls[name](argsFrom(fields))) ?? {} };
+        return { status: 200, body: (await calls[name](buildArgs(fields))) ?? {} };
       } catch (error) {
         // Storage errors become results. What is thrown is a mistake in the call.
         return { status: 400, error };
@@ -47,7 +47,7 @@ export function createCalls<A extends string>(guard: Guard<A>) {
 const isText = (v: unknown): v is string => typeof v === 'string' && v !== '';
 
 /** Only the fields that a guard takes, and only the ones that were sent. */
-function argsFrom({ intent, signals, correlationId, challenge, grant }: Fields): Fields {
+function buildArgs({ intent, signals, correlationId, challenge, grant }: Fields): Fields {
   return {
     intent,
     ...(signals === undefined ? {} : { signals }),

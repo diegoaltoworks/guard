@@ -10,7 +10,7 @@ export interface Job {
   readonly fail: (error: unknown) => void;
 }
 
-export function newJob<T>({
+export function createJob<T>({
   change,
   timeoutMs,
 }: Pick<Step<T>, 'change'> & { readonly timeoutMs: number }): {

@@ -39,7 +39,7 @@ export function storedCode({
   store,
   secret,
   send,
-  generate = sixDigits,
+  generate = generateDigits,
 }: StoredCodeOptions): ChallengePort {
   if (!isSecret(secret)) throw new Error('secret must be at least 32 characters');
   const hash = (id: string, code: string) =>
@@ -67,4 +67,4 @@ export function storedCode({
   };
 }
 
-const sixDigits = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
+const generateDigits = () => String(randomInt(0, 1_000_000)).padStart(6, '0');

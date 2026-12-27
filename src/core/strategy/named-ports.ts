@@ -18,13 +18,13 @@ export const findChallenge = (by: unknown, { challenges }: NamedPorts) =>
 export const findLimiter = (limiter: unknown, { limiters }: NamedPorts) =>
   withMethods<LimiterPort>(typeof limiter === 'string' ? own(limiters, limiter) : limiter, 'count');
 
-export function challengeOf(strategy: Strategy, ports: NamedPorts): ChallengePort {
+export function requireChallenge(strategy: Strategy, ports: NamedPorts): ChallengePort {
   const port = findChallenge(strategy.challenge?.by, ports);
   if (!port) throw new Error('There is no challenge port'); // a checked strategy always has one
   return port;
 }
 
-export function limiterOf(limit: ExternalLimit, ports: NamedPorts): LimiterPort {
+export function requireLimiter(limit: ExternalLimit, ports: NamedPorts): LimiterPort {
   const port = findLimiter(limit.limiter, ports);
   if (!port) throw new Error('There is no limiter port'); // a checked strategy always has one
   return port;

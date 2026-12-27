@@ -26,7 +26,12 @@ export interface RowState {
   readonly challenges: Record<string, ChallengeEntry>;
   readonly grants: Record<string, GrantEntry>;
 }
-export const emptyRow = (): RowState => ({ counts: {}, windows: {}, challenges: {}, grants: {} });
+export const buildEmptyRow = (): RowState => ({
+  counts: {},
+  windows: {},
+  challenges: {},
+  grants: {},
+});
 
 /** Drops what is out of date, and says when the last of the rest will be. */
 export function tidy(state: RowState, now: number): number | null {
@@ -48,7 +53,7 @@ const isRowState = (v: unknown): v is RowState =>
   isRecord(v['grants']);
 
 export function parseRow(text: string | null | undefined): RowState {
-  if (text === null || text === undefined) return emptyRow();
+  if (text === null || text === undefined) return buildEmptyRow();
   const state: unknown = JSON.parse(text);
   // Starting afresh would forget a ban.
   if (!isRowState(state)) throw new Error('This row was not written by the guard');

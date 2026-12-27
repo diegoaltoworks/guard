@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import type { ChallengePort } from '../ports/challenge.js';
 import type { StoragePort } from '../ports/storage.js';
-import { emptyRow, tidy } from './shared/rows/state.js';
+import { buildEmptyRow, tidy } from './shared/rows/state.js';
 import type { RowState } from './shared/rows/state.js';
-import { storageOn } from './shared/rows/storage.js';
+import { createRowStorage } from './shared/rows/storage.js';
 import { storedCode } from './stored-code.js';
 import type { CodeStore, StoredCodeOptions } from './stored-code.js';
 
@@ -21,10 +21,10 @@ export function memoryStorage({
     for (const [id, state] of rows) if (tidy(state, at) === 0) rows.delete(id);
     sweepAt = at + SWEEP_MS;
   };
-  return storageOn(async (id, change) => {
+  return createRowStorage(async (id, change) => {
     const at = now();
     sweep(at);
-    const state = rows.get(id) ?? emptyRow();
+    const state = rows.get(id) ?? buildEmptyRow();
     return change(state, at, () => {
       rows.set(id, state);
     });

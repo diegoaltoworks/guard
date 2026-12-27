@@ -4,7 +4,7 @@ import { quietly } from '../shared/quietly.js';
 import type { AppOf, ServiceAdminCall, ServiceCall } from './guard-service/apps.js';
 import { readFields } from './guard-service/body.js';
 import type { Reply } from './guard-service/body.js';
-import { callIn, createCalls, isAdmin } from './guard-service/calls.js';
+import { readCallName, createCalls, isAdmin } from './guard-service/calls.js';
 
 export { appsByToken } from './guard-service/apps.js';
 export type {
@@ -56,7 +56,7 @@ export function guardService<A extends ActionName>({
   const calls = createCalls(guard);
 
   async function answer(request: IncomingMessage, known: Known): Promise<Reply> {
-    const call = request.method === 'POST' ? callIn(request.url) : undefined;
+    const call = request.method === 'POST' ? readCallName(request.url) : undefined;
     if (!call) return { status: 404 };
     known.call = call;
     const app = await appOf({ request });

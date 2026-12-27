@@ -1,4 +1,4 @@
-import { tableName } from './shared/table-name.js';
+import { checkTableName } from './shared/table-name.js';
 import { isRecord } from '../shared/typed.js';
 import type { StoragePort } from '../ports/storage.js';
 import { storageFrom } from './storage.js';
@@ -32,7 +32,7 @@ export function postgresStorage({
   readonly pool: PostgresPool;
   readonly table?: string;
 }): StoragePort {
-  const name = tableName(table);
+  const name = checkTableName(table);
   const now = 'floor(extract(epoch FROM clock_timestamp()) * 1000)::float8 AS now';
   const look = `SELECT s.state, ${now} FROM (SELECT 1) AS one LEFT JOIN ${name} AS s ON s.id = $1`;
   // Makes the row or locks the one there. SELECT ... FOR UPDATE can't lock a row that doesn't exist yet.

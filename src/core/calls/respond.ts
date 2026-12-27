@@ -1,6 +1,6 @@
 import type { AnswerFinding, Answering } from '../answering.js';
 import { readCall } from '../call.js';
-import { allowed, denied, worst } from '../finding.js';
+import { allowed, denied, findWorst } from '../finding.js';
 import type { Verdict } from '../finding.js';
 import type { Judge } from '../judging.js';
 import type { Pipeline, Run } from '../pipeline.js';
@@ -31,10 +31,10 @@ export function createRespond({ handle, judge, answering }: Parts): Guard['respo
 
     const findings = await judge.look(run, 'peek');
     // A wait is no reason to refuse an answer. Only blocks and bans are.
-    const stop = worst(findings.filter((f) => f.outcome !== 'limited'));
+    const stop = findWorst(findings.filter((f) => f.outcome !== 'limited'));
     if (stop) return stop;
 
-    const check = () => answering.checkAnswer(run, challenge);
+    const check = () => answering.tryAnswer(run, challenge);
     const checked = await gate({ step: 'verify', check });
     if (checked.answer === 'right') await judge.relax(run, findings);
     await countMistake(run, checked);

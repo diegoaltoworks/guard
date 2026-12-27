@@ -1,16 +1,16 @@
 /** Judges each signal of a call: bans, blocks, penalties, limits and failures. */
 import type { BansPort } from '../ports/bans.js';
 import type { JudgeInput, StoragePort } from '../ports/storage.js';
-import { signalsOf } from './call.js';
+import { buildSignals } from './call.js';
 import type { SignalValue } from './call.js';
-import { denied, fromJudgement, wait, worst } from './finding.js';
+import { denied, buildSignalFinding, wait, findWorst } from './finding.js';
 import type { Finding, SignalFinding } from './finding.js';
-import { judgeInput } from './judge-input.js';
+import { buildJudgeInput } from './judge-input.js';
 import type { Keys } from './keys.js';
 import type { Run } from './pipeline.js';
-import { limiterOf } from './strategy/named-ports.js';
+import { requireLimiter } from './strategy/named-ports.js';
 import type { NamedPorts } from './strategy/named-ports.js';
-import { isBuiltIn, isExternal, ladderSignals } from './strategy/settings.js';
+import { isBuiltIn, isExternal, findLadderSignals } from './strategy/settings.js';
 import { together } from './together.js';
 import type { ExternalLimit, Per, Strategy } from './types.js';
 
@@ -26,9 +26,9 @@ const TURNS: Readonly<Partial<Record<Per, number>>> = {
   channel: 2,
   action: 3,
 };
-const turnOf = (signal: Per) => TURNS[signal] ?? 1;
+const chooseTurn = (signal: Per) => TURNS[signal] ?? 1;
 
-const asksBans = (mode: JudgeInput['mode']) =>
+const hasBanCheck = (mode: JudgeInput['mode']) =>
   mode === 'check' || mode === 'peek' || mode === 'request';
 
 const unpenalised = { isProtected: false, penalised: false } as const;
@@ -51,20 +51,20 @@ export function createJudging({
     [signal, value]: SignalValue,
   ): Promise<SignalFinding> {
     const [judgement, banned] = await Promise.all([
-      storage.judge(judgeInput(keys, { mode, call, strategy, signal, value })),
-      asksBans(mode) && (isBanned?.({ signal, value }) ?? false),
+      storage.judge(buildJudgeInput(keys, { mode, call, strategy, signal, value })),
+      hasBanCheck(mode) && (isBanned?.({ signal, value }) ?? false),
     ]);
     if (banned) return { ...unpenalised, outcome: 'banned', detail: 'ban_active', result: denied };
-    return fromJudgement(judgement);
+    return buildSignalFinding(judgement);
   }
 
-  async function checkLimiter(run: Run, limit: ExternalLimit): Promise<SignalFinding> {
+  async function countInLimiter(run: Run, limit: ExternalLimit): Promise<SignalFinding> {
     const { call, strategy } = run;
-    const found = signalsOf(call).find(([signal]) => signal === limit.per);
+    const found = buildSignals(call).find(([signal]) => signal === limit.per);
     if (!found) throw new Error(`There is no "${limit.per}"`); // the pipeline has refused already
     const [signal, value] = found;
     const key = keys.signal({ signal, value, suffix: call.intent.action, strategy });
-    const { ok, retryMs } = await limiterOf(limit, ports).count({ key });
+    const { ok, retryMs } = await requireLimiter(limit, ports).count({ key });
     if (ok) return { ...unpenalised, outcome: 'passed' };
     if (limit.onHit === 'escalate') return judgeSignal(run, 'strike', found);
     return { ...unpenalised, outcome: 'limited', detail: 'external_limit', result: wait(retryMs) };
@@ -91,8 +91,8 @@ export function createJudging({
     async countRequest(run: Run): Promise<readonly SignalFinding[]> {
       const { call, strategy, gate } = run;
       const counted = countedSignals(strategy);
-      const turn = ([signal]: SignalValue) => (counted.has(signal) ? turnOf(signal) : 0);
-      const signals = signalsOf(call);
+      const turn = ([signal]: SignalValue) => (counted.has(signal) ? chooseTurn(signal) : 0);
+      const signals = buildSignals(call);
       const limiters = strategy.limits.filter(isExternal);
 
       const findings: SignalFinding[] = [];
@@ -106,32 +106,37 @@ export function createJudging({
           ),
           together(
             limiters
-              .filter((limit) => turnOf(limit.per) === now)
+              .filter((limit) => chooseTurn(limit.per) === now)
               .map((limit) =>
-                gate({ step: 'limiter', signal: limit.per, check: () => checkLimiter(run, limit) }),
+                gate({
+                  step: 'limiter',
+                  signal: limit.per,
+                  check: () => countInLimiter(run, limit),
+                }),
               ),
           ),
         ]);
         findings.push(...judged, ...limited);
-        if (worst(findings)) break;
+        if (findWorst(findings)) break;
       }
       return findings;
     },
 
     /** Counts nothing. `peek` also looks for a wait or a challenge, `check` only for a block or a ban. */
-    look: (run: Run, mode: 'peek' | 'check') => judgeEach(run, 'signal', mode, signalsOf(run.call)),
+    look: (run: Run, mode: 'peek' | 'check') =>
+      judgeEach(run, 'signal', mode, buildSignals(run.call)),
 
     /** Adds one to every failure limit whose signal is present. */
     countFailure(run: Run): Promise<readonly SignalFinding[]> {
       const hasFailureLimit = (signal: Per) =>
         run.strategy.limits.some((l) => isBuiltIn(l) && l.count === 'failures' && l.per === signal);
-      const signals = signalsOf(run.call).filter(([signal]) => hasFailureLimit(signal));
+      const signals = buildSignals(run.call).filter(([signal]) => hasFailureLimit(signal));
       return judgeEach(run, 'failure', 'failure', signals);
     },
 
     /** Running out of tries is a strike on every ladder, except for signals that have just been penalised. */
     async strikeExhausted(run: Run, justPenalised: ReadonlySet<Per | undefined>) {
-      const signals = signalsOf(run.call).filter(
+      const signals = buildSignals(run.call).filter(
         ([signal]) => run.strategy.escalation?.[signal] && !justPenalised.has(signal),
       );
       await judgeEach(run, 'strike', 'exhausted', signals);
@@ -143,10 +148,10 @@ export function createJudging({
      */
     async relax({ call, strategy }: Run, findings: readonly Finding[]) {
       const met = new Set(findings.filter((f) => f.outcome === 'challenged').map((f) => f.signal));
-      const signals = signalsOf(call).filter(([signal]) => met.has(signal));
+      const signals = buildSignals(call).filter(([signal]) => met.has(signal));
       await Promise.all(
         signals.map(([signal, value]) => {
-          const input = judgeInput(keys, { mode: 'request', call, strategy, signal, value });
+          const input = buildJudgeInput(keys, { mode: 'request', call, strategy, signal, value });
           const { challenge, ignored, persisted } = input.keys;
           const windows = input.windows.map((w) => w.key);
           return storage.remove({ keys: [challenge, ignored, persisted, ...windows] });
@@ -161,5 +166,5 @@ export type Judge = ReturnType<typeof createJudging>;
 const countedSignals = (strategy: Strategy): ReadonlySet<Per> =>
   new Set([
     ...strategy.limits.filter((l) => l.count !== 'failures').map((l) => l.per),
-    ...ladderSignals(strategy),
+    ...findLadderSignals(strategy),
   ]);

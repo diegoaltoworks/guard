@@ -32,14 +32,14 @@ export interface SignalFinding extends Finding {
 }
 
 /** The part that goes in an event. What the caller is told stays out. */
-export const eventFields = ({ outcome, detail, signal, error }: Finding) => ({
+export const buildEventFields = ({ outcome, detail, signal, error }: Finding) => ({
   outcome,
   ...(detail && { detail }),
   ...(signal && { signal }),
   ...(error === undefined ? {} : { error }),
 });
 
-export function fromJudgement(judgement: Judgement): SignalFinding {
+export function buildSignalFinding(judgement: Judgement): SignalFinding {
   const { state, started } = judgement;
   return {
     ...describeState(judgement),
@@ -72,7 +72,7 @@ function describeState({ state, started, retryMs, burst, protected: held }: Judg
 const severity: Partial<Record<Outcome, number>> = { limited: 1, blocked: 2, banned: 3 };
 
 /** The most serious refusal, and the longest wait among equals. */
-export function worst(findings: readonly Finding[]): Verdict | undefined {
+export function findWorst(findings: readonly Finding[]): Verdict | undefined {
   const rank = (f: Finding) => (severity[f.outcome] ?? 0) * 1e9 + (f.result?.retryAfter ?? 0);
   return findings
     .filter((f): f is Verdict => f.result !== undefined && severity[f.outcome] !== undefined)

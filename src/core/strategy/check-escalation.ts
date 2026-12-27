@@ -24,13 +24,13 @@ export function checkEscalation(check: Checker, { ladders, hasChallenge, others 
     // A shared challenge can be raised by one strategy and met by another.
     const canChallenge =
       steps.includes('challenge') ||
-      (shared === true && [...others()].some((other) => sharesChallenge(other, signal)));
+      (shared === true && [...others()].some((other) => hasSharedChallenge(other, signal)));
     if (canChallenge && !hasChallenge)
       check.fail(`can be asked to challenge "${signal}", so it needs a challenge`);
   }
 }
 
-const sharesChallenge = (strategy: Strategy, signal: string) =>
+const hasSharedChallenge = (strategy: Strategy, signal: string) =>
   entriesOf(strategy.escalation ?? {}).some(
     ([name, ladder]) => name === signal && ladder?.shared && ladder.steps.includes('challenge'),
   );

@@ -1,7 +1,7 @@
-import { canonical } from '../shared/canonical.js';
+import { toCanonical } from '../shared/canonical.js';
 import type { Guard } from '../core/types.js';
 import { quietly } from '../shared/quietly.js';
-import { HttpError, poster } from './shared/post.js';
+import { HttpError, createPoster } from './shared/post.js';
 import type { Remote } from './shared/post.js';
 import { isRecord } from '../shared/typed.js';
 import type { ActionName, Asker, Result, Stop } from '../core/types.js';
@@ -40,7 +40,7 @@ export function remoteGuard<A extends ActionName = ActionName>({
   onError,
   ...remote
 }: RemoteGuardOptions<A>): RemoteGuard<A> {
-  const post = poster({ ...remote, name: 'The guard service' });
+  const post = createPoster({ ...remote, name: 'The guard service' });
   const open = new Set<string>(allowWhenDown);
 
   /** The reply, or `down` if there was none. */
@@ -51,7 +51,7 @@ export function remoteGuard<A extends ActionName = ActionName>({
     down: D,
   ): Promise<T | D> {
     // JSON would drop what it can't carry, and the service could not tell.
-    canonical(args.intent.metadata ?? {});
+    toCanonical(args.intent.metadata ?? {});
     try {
       return read(await post({ path: `v1/${call}`, body: args }));
     } catch (error) {
@@ -71,9 +71,9 @@ export function remoteGuard<A extends ActionName = ActionName>({
 
   return {
     request: (args) =>
-      ask('request', args, resultFrom, open.has(args.intent.action) ? { allowed: true } : denied),
-    respond: (args) => ask('respond', args, resultFrom, denied),
-    redeem: (args) => ask('redeem', args, resultFrom, denied),
+      ask('request', args, readResult, open.has(args.intent.action) ? { allowed: true } : denied),
+    respond: (args) => ask('respond', args, readResult, denied),
+    redeem: (args) => ask('redeem', args, readResult, denied),
     reportFailure: (args) => ask('reportFailure', args, () => undefined, undefined),
     ban: (who) => tell('ban', who),
     unban: (who) => tell('unban', who),
@@ -83,7 +83,7 @@ export function remoteGuard<A extends ActionName = ActionName>({
 }
 
 /** Only `true` allows. Anything that isn't a result counts as a failure of the service. */
-function resultFrom(reply: unknown): Result {
+function readResult(reply: unknown): Result {
   const { allowed, grant, challenge, retryAfter }: Readonly<Record<string, unknown>> = isRecord(
     reply,
   )

@@ -2,7 +2,7 @@
 import type { EventsPort, GuardEvent, GuardedCall, Step } from '../ports/events.js';
 import { quietly } from '../shared/quietly.js';
 import type { Call } from './call.js';
-import { eventFields } from './finding.js';
+import { buildEventFields } from './finding.js';
 import type { Finding, Verdict } from './finding.js';
 import { toLogs, toMetrics } from './observe.js';
 import type { GuardOptions, Mode, Per, Result } from './types.js';
@@ -36,7 +36,7 @@ export interface Labels {
   readonly kind: GuardedCall;
   readonly mode: Mode;
 }
-export const labelsFor = ({ call: { intent, correlationId }, kind, mode }: Labels) => ({
+export const buildLabels = ({ call: { intent, correlationId }, kind, mode }: Labels) => ({
   action: intent.action,
   resource: intent.resource,
   call: kind,
@@ -56,13 +56,13 @@ export async function runGates(
     readonly body: (gate: Gate) => Promise<Verdict>;
   },
 ): Promise<Result> {
-  const labels = labelsFor(about);
+  const labels = buildLabels(about);
   const gate: Gate = async ({ step, signal, check }) => {
-    const elapsed = stopwatch();
+    const elapsed = startStopwatch();
     const by = signal === undefined ? {} : { signal };
     try {
       const finding = await check();
-      emit({ ...labels, step, ...by, ...eventFields(finding), durationMs: elapsed() });
+      emit({ ...labels, step, ...by, ...buildEventFields(finding), durationMs: elapsed() });
       return { ...by, ...finding };
     } catch (error) {
       const failure = { outcome: 'error', detail: 'storage_error', error } as const;
@@ -71,7 +71,7 @@ export async function runGates(
     }
   };
 
-  const elapsed = stopwatch();
+  const elapsed = startStopwatch();
   const verdict = await body(gate).catch((error: unknown): Verdict => ({
     outcome: 'error',
     detail: 'storage_error',
@@ -82,7 +82,7 @@ export async function runGates(
   const status = result.allowed ? 'allowed' : 'denied';
   emit({
     ...labels,
-    ...eventFields(verdict),
+    ...buildEventFields(verdict),
     ...(about.kind === 'report_failure' ? {} : { status }),
     durationMs: elapsed(),
   });
@@ -90,7 +90,7 @@ export async function runGates(
 }
 
 /** How many ms have passed since it was made. */
-export function stopwatch() {
+export function startStopwatch() {
   const started = performance.now();
   return () => performance.now() - started;
 }

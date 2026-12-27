@@ -6,12 +6,12 @@ import type { Call } from './call.js';
 import { challenged, denied, wait } from './finding.js';
 import type { Finding } from './finding.js';
 import type { IssueQuota } from './issue-quota.js';
-import { idOf } from './keys.js';
+import { readId } from './keys.js';
 import type { Keys } from './keys.js';
 import type { Run } from './pipeline.js';
-import { challengeOf } from './strategy/named-ports.js';
+import { requireChallenge } from './strategy/named-ports.js';
 import type { NamedPorts } from './strategy/named-ports.js';
-import { challengeSettings } from './strategy/settings.js';
+import { buildChallengeSettings } from './strategy/settings.js';
 import type { GuardOptions } from './types.js';
 
 /** What the caller still holds from earlier calls. Plain JavaScript can send anything. */
@@ -44,7 +44,7 @@ export function createIssuing({
 }) {
   /** The challenge the caller already has, if it is for this very intent. If not, it ends here, and so does a grant. */
   async function continueOrEnd(call: Call, held: Held): Promise<Finding | undefined> {
-    const id = idOf(held.challenge);
+    const id = readId(held.challenge);
     if (id !== undefined) {
       const key = keys.challenge(id);
       if ((await storage.challengeIntent({ key })) === keys.intent(call))
@@ -52,14 +52,14 @@ export function createIssuing({
       // The caller has moved on to something else, so nothing from before may still count.
       await storage.remove({ keys: [key] });
     }
-    const grantId = idOf(held.grant);
+    const grantId = readId(held.grant);
     const grantKey = grantId === undefined ? undefined : keys.grant(grantId);
     if (grantKey) await storage.remove({ keys: [grantKey] });
     return undefined;
   }
 
   async function send({ call, strategy }: Run, id: string): Promise<Finding> {
-    const { discreet, expiresMs } = challengeSettings(strategy);
+    const { discreet, expiresMs } = buildChallengeSettings(strategy);
     const key = keys.challenge(id);
     // When discreet, the challenge stays. No answer to it can be right, and nobody can tell.
     const drop = () => (discreet ? Promise.resolve() : storage.remove({ keys: [key] }));
@@ -74,7 +74,7 @@ export function createIssuing({
     try {
       const challenge = describeChallenge(call, id);
       const { signals } = call;
-      sent = await challengeOf(strategy, ports).issue({
+      sent = await requireChallenge(strategy, ports).issue({
         challenge,
         signals,
         expiresInMs: expiresMs,
@@ -97,7 +97,7 @@ export function createIssuing({
   return {
     async startChallenge(run: Run, held: Held): Promise<Finding> {
       const { call, strategy, gate } = run;
-      const { discreet, expiresMs } = challengeSettings(strategy);
+      const { discreet, expiresMs } = buildChallengeSettings(strategy);
       const pending = await continueOrEnd(call, held);
       if (pending) return pending;
 

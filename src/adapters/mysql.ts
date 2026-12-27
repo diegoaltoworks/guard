@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { tableName } from './shared/table-name.js';
+import { checkTableName } from './shared/table-name.js';
 import { isList, isRecord } from '../shared/typed.js';
 import type { StoragePort } from '../ports/storage.js';
 import { storageFrom } from './storage.js';
@@ -17,7 +17,7 @@ export interface MysqlPool {
 }
 
 /** InnoDB may pick one of two calls to give way. It has been rolled back, so it is safe to run again. */
-const gaveWay = (error: unknown) => isRecord(error) && error['code'] === 'ER_LOCK_DEADLOCK';
+const isDeadlock = (error: unknown) => isRecord(error) && error['code'] === 'ER_LOCK_DEADLOCK';
 const TRIES = 10;
 
 /**
@@ -35,7 +35,7 @@ export function mysqlStorage({
   /** How long to wait for each answer: the client has no setting for this. Default 5000. */
   readonly timeoutMs?: number;
 }): StoragePort {
-  const name = tableName(table);
+  const name = checkTableName(table);
   async function once<T>({ id, change }: Step<T>): Promise<T> {
     const connection = await pool.getConnection();
     const query = async (sql: string, ...values: unknown[]) => {
@@ -87,7 +87,7 @@ export function mysqlStorage({
         try {
           return await once(step);
         } catch (error) {
-          if (!gaveWay(error) || tries === TRIES) throw error;
+          if (!isDeadlock(error) || tries === TRIES) throw error;
           await sleep(Math.random() * 10 * tries);
         }
       }

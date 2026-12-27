@@ -3,9 +3,9 @@
  * The {braces} mark which keys belong together, for stores that shard.
  */
 import { createHmac } from 'node:crypto';
-import { canonical } from '../shared/canonical.js';
+import { toCanonical } from '../shared/canonical.js';
 import { isRecord } from '../shared/typed.js';
-import { isFilled, subjectOf } from './call.js';
+import { isFilled, buildSubject } from './call.js';
 import type { Call } from './call.js';
 import type { Per, Strategy } from './types.js';
 
@@ -18,7 +18,7 @@ export interface SignalKey {
 }
 
 /** The id a caller sent back. Undefined if it is missing or odd, so nothing can match. */
-export function idOf(sent: unknown): string | undefined {
+export function readId(sent: unknown): string | undefined {
   const id = isRecord(sent) ? sent['id'] : undefined;
   return isFilled(id) && id.length <= 100 ? id : undefined;
 }
@@ -56,11 +56,11 @@ export function createKeys({
     },
 
     /** One subject, as a member of a window that counts different ones. */
-    subject: (call: Call) => hash('subject', subjectOf(call)),
+    subject: (call: Call) => hash('subject', buildSubject(call)),
 
     /** What a challenge is for. Change anything here, and its answer and its grant are useless. */
     intent: ({ intent: { resource, subject, action, metadata } }: Call) =>
-      hash('intent', resource, subject, action, canonical(metadata ?? {})),
+      hash('intent', resource, subject, action, toCanonical(metadata ?? {})),
   };
 }
 export type Keys = ReturnType<typeof createKeys>;

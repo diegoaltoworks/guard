@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { Marked } from 'marked';
-import { FILES, NAMES, ROOT, idOf } from './pages.mjs';
+import { FILES, NAMES, ROOT, buildPageId } from './pages.mjs';
 
 const REPO = 'https://github.com/diegoaltoworks/guard';
 /** Files that are not pages open on GitHub. `--local` leaves them as plain text. */
@@ -24,7 +24,7 @@ export function render(file) {
   const text = readFileSync(ROOT + file, 'utf8');
   const page = file.endsWith('.ts') ? renderCode(file, text) : renderMarkdown(file, text);
   return {
-    id: idOf(file),
+    id: buildPageId(file),
     minutes: Math.max(1, Math.round(text.split(/\s+/).length / 220)),
     ...page,
   };
@@ -46,7 +46,7 @@ function renderMarkdown(file, text) {
           title ??= html.replace(/<[^>]+>/g, '');
           return `<h1>${html}</h1>`;
         }
-        return `<h${depth} id="${idOf(file)}--${withoutDashes(slug(raw))}">${html}</h${depth}>`;
+        return `<h${depth} id="${buildPageId(file)}--${withoutDashes(slug(raw))}">${html}</h${depth}>`;
       },
       link({ href, tokens }) {
         const target = addressOf(href, file);
@@ -70,7 +70,7 @@ function addressOf(href, file) {
   const index = join(target, 'README.md');
   if (!FILES.includes(target) && FILES.includes(index)) target = index;
   if (!FILES.includes(target)) return local ? null : `${REPO}/blob/main/${target}`;
-  return `#${idOf(target)}${anchor ? `--${withoutDashes(anchor)}` : ''}`;
+  return `#${buildPageId(target)}${anchor ? `--${withoutDashes(anchor)}` : ''}`;
 }
 
 const withoutLogo = (markdown) =>

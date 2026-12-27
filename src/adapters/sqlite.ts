@@ -1,4 +1,4 @@
-import { tableName } from './shared/table-name.js';
+import { checkTableName } from './shared/table-name.js';
 import { isRecord } from '../shared/typed.js';
 import type { StoragePort } from '../ports/storage.js';
 import { storageFrom } from './storage.js';
@@ -28,7 +28,7 @@ export function sqliteStorage({
   readonly db: SqliteDatabase;
   readonly table?: string;
 }): StoragePort {
-  const name = tableName(table);
+  const name = checkTableName(table);
   const read = db.prepare(`SELECT state FROM ${name} WHERE id = ?`);
   const write = db.prepare(
     `INSERT OR REPLACE INTO ${name} (id, state, expires_at) VALUES (?, ?, ?)`,

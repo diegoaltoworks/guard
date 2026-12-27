@@ -3,7 +3,7 @@ import type { AdminCall } from '../../ports/events.js';
 import type { StoragePort } from '../../ports/storage.js';
 import { toMs } from '../../shared/duration.js';
 import type { Keys } from '../keys.js';
-import { stopwatch } from '../report.js';
+import { startStopwatch } from '../report.js';
 import type { Emit } from '../report.js';
 import type { Guard, Per } from '../types.js';
 
@@ -23,7 +23,7 @@ export function createAdmin({
   emit,
 }: Parts): Pick<Guard, 'ban' | 'unban' | 'block' | 'unblock'> {
   async function reported(call: AdminCall, signal: Per, change: () => Promise<void>) {
-    const elapsed = stopwatch();
+    const elapsed = startStopwatch();
     const event = { action: 'admin', mode: 'enforce', call, signal } as const;
     try {
       await change();

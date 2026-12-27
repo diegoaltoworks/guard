@@ -1,10 +1,10 @@
 /** What every guarded call goes through: check it, load its strategy, apply the mode, then do its own part. */
 import type { GuardedCall } from '../ports/events.js';
-import { checkIntent, checkSignalNames, missingFrom } from './call.js';
+import { checkIntent, checkSignalNames, findMissingSignals } from './call.js';
 import type { Call } from './call.js';
 import { allowed, denied } from './finding.js';
 import type { Verdict } from './finding.js';
-import { labelsFor, runGates } from './report.js';
+import { buildLabels, runGates } from './report.js';
 import type { Emit, Gate } from './report.js';
 import type { StrategyLoader } from './strategy/load.js';
 import type { Result, Strategy } from './types.js';
@@ -39,7 +39,7 @@ export function createPipeline(strategies: StrategyLoader, emit: Emit): Pipeline
     const labels = { call, kind, mode };
     const failure = { outcome: 'error', detail: 'strategy_error', error } as const;
     if (error !== undefined)
-      emit({ ...labelsFor(labels), step: 'strategy', ...failure, durationMs: 0 });
+      emit({ ...buildLabels(labels), step: 'strategy', ...failure, durationMs: 0 });
 
     const answerWhenDown = () => {
       if (mode === 'observe') return allowed;
@@ -67,7 +67,7 @@ export function createPipeline(strategies: StrategyLoader, emit: Emit): Pipeline
 
 /** An event for each signal that the strategy needs and the call lacks. */
 async function reportMissing({ call, strategy, gate }: Run): Promise<Verdict | undefined> {
-  const missing = missingFrom(call, strategy);
+  const missing = findMissingSignals(call, strategy);
   const finding = { outcome: 'failed', detail: 'signal_missing' } as const;
   for (const signal of missing)
     await gate({ step: 'signal', signal, check: () => Promise.resolve(finding) });

@@ -8,12 +8,12 @@ import { challenged, denied } from './finding.js';
 import type { Finding, Verdict } from './finding.js';
 import type { IssueQuota } from './issue-quota.js';
 import { describeChallenge } from './issuing.js';
-import { idOf } from './keys.js';
+import { readId } from './keys.js';
 import type { Keys } from './keys.js';
 import type { Run } from './pipeline.js';
-import { challengeOf } from './strategy/named-ports.js';
+import { requireChallenge } from './strategy/named-ports.js';
 import type { NamedPorts } from './strategy/named-ports.js';
-import { challengeSettings } from './strategy/settings.js';
+import { buildChallengeSettings } from './strategy/settings.js';
 
 export interface AnswerFinding extends Finding {
   /**
@@ -25,7 +25,7 @@ export interface AnswerFinding extends Finding {
 }
 
 /** The answer as text. Plain JavaScript can send anything, and a code may arrive as a number. */
-function answerIn(sent: unknown): string {
+function readAnswer(sent: unknown): string {
   const answer = isRecord(sent) ? sent['answer'] : undefined;
   if (typeof answer === 'number') return String(answer);
   return isFilled(answer) ? answer : '';
@@ -42,7 +42,7 @@ export function createAnswering({
   readonly ports: NamedPorts;
   readonly quota: IssueQuota;
 }) {
-  async function grantFor(call: Call, id: string, grantMs: number): Promise<AnswerFinding> {
+  async function exchangeForGrant(call: Call, id: string, grantMs: number): Promise<AnswerFinding> {
     const grant = { id: `${id}.${randomUUID()}` };
     const grantKey = keys.grant(grant.id);
     const [passed] = await Promise.all([
@@ -57,10 +57,10 @@ export function createAnswering({
   }
 
   return {
-    async checkAnswer({ call, strategy }: Run, sent: unknown): Promise<AnswerFinding> {
-      const { maxTries, validForMs } = challengeSettings(strategy);
+    async tryAnswer({ call, strategy }: Run, sent: unknown): Promise<AnswerFinding> {
+      const { maxTries, validForMs } = buildChallengeSettings(strategy);
       const unchecked = { answer: 'unchecked', outcome: 'failed', result: denied } as const;
-      const id = idOf(sent);
+      const id = readId(sent);
       if (id === undefined) return { ...unchecked, detail: 'answer_missing' };
 
       const key = keys.challenge(id);
@@ -78,17 +78,17 @@ export function createAnswering({
       };
       let isRight: unknown;
       try {
-        isRight = await challengeOf(strategy, ports).verify({
+        isRight = await requireChallenge(strategy, ports).verify({
           challenge: describeChallenge(call, id),
           signals: call.signals,
-          answer: answerIn(sent),
+          answer: readAnswer(sent),
         });
       } catch (error) {
         await endIfLast();
         return { ...unchecked, outcome: 'error', detail: 'verify_error', error, result };
       }
       // Nothing but true counts, whatever a port returns. And an answer counts only if the challenge was sent.
-      if (isRight === true && attempt.issued) return grantFor(call, id, validForMs);
+      if (isRight === true && attempt.issued) return exchangeForGrant(call, id, validForMs);
       await endIfLast();
       return attempt.last
         ? { answer: 'exhausted', outcome: 'failed', detail: 'answer_exhausted', result }

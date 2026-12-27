@@ -13,7 +13,7 @@ const FIELDS = {
   issues: ['max', 'window', 'perSource'],
 } as const;
 
-export function checkerFor(name: string) {
+export function createChecker(name: string) {
   const fail = (why: string): never => {
     throw new Error(`Strategy for "${name}" ${why}`);
   };
@@ -47,7 +47,7 @@ export function checkerFor(name: string) {
   };
   return { fail, object, whole, flag, duration, allowance };
 }
-export type Checker = ReturnType<typeof checkerFor>;
+export type Checker = ReturnType<typeof createChecker>;
 
 /** For a message about something that should have been text. */
-export const textOrType = (v: unknown) => (typeof v === 'string' ? v : typeof v);
+export const describeValue = (v: unknown) => (typeof v === 'string' ? v : typeof v);

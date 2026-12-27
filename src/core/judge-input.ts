@@ -4,7 +4,7 @@ import type { JudgeInput } from '../ports/storage.js';
 import { toMs } from '../shared/duration.js';
 import type { Call } from './call.js';
 import type { Keys } from './keys.js';
-import { allowance, isBuiltIn, parseStep, windowName } from './strategy/settings.js';
+import { buildAllowance, isBuiltIn, parseStep, buildWindowName } from './strategy/settings.js';
 import type { Per, Strategy } from './types.js';
 
 export interface Judging {
@@ -15,22 +15,22 @@ export interface Judging {
   readonly value: string;
 }
 
-export function judgeInput(
+export function buildJudgeInput(
   keys: Keys,
   { mode, call, strategy, signal, value }: Judging,
 ): JudgeInput {
   const { action } = call.intent;
   const at = (suffix: string) => keys.signal({ signal, value, suffix, strategy });
   const ladder = strategy.escalation?.[signal];
-  const burst = allowance(ladder?.burst, 20, '1m');
-  const persist = allowance(ladder?.persist, 50, '1h');
+  const burst = buildAllowance(ladder?.burst, 20, '1m');
+  const persist = buildAllowance(ladder?.persist, 50, '1h');
   const scope = ladder?.shared ? 'shared' : `action:${action}`;
   // When observing, callers are never told to wait, so they can't be ignoring it.
   const observing = strategy.mode === 'observe';
 
   const limits = strategy.limits
     .filter(isBuiltIn)
-    .filter((l) => l.per === signal && countsIn(mode, l.count));
+    .filter((l) => l.per === signal && isCountedIn(mode, l.count));
   return {
     mode,
     keys: {
@@ -44,7 +44,7 @@ export function judgeInput(
       persisted: at(`${scope}:persisted`),
     },
     windows: limits.map((l) => ({
-      key: at(windowName(action, l.count, l.window)),
+      key: at(buildWindowName(action, l.count, l.window)),
       member: l.count === 'distinct' ? keys.subject(call) : randomUUID(),
       windowMs: toMs(l.window),
       max: l.max,
@@ -61,7 +61,7 @@ export function judgeInput(
 }
 
 /** Requests and failures are counted apart. The other modes count nothing. */
-function countsIn(mode: JudgeInput['mode'], count: string | undefined) {
+function isCountedIn(mode: JudgeInput['mode'], count: string | undefined) {
   if (mode === 'failure') return count === 'failures';
   return mode === 'request' && count !== 'failures';
 }

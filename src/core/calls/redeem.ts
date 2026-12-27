@@ -1,5 +1,5 @@
 import { readCall } from '../call.js';
-import { allowed, denied, worst } from '../finding.js';
+import { allowed, denied, findWorst } from '../finding.js';
 import type { Verdict } from '../finding.js';
 import type { Grants } from '../grants.js';
 import type { Judge } from '../judging.js';
@@ -21,7 +21,7 @@ export function createRedeem({ handle, judge, grants }: Parts): Guard['redeem'] 
     // Check first, so a blocked caller doesn't lose the grant.
     const isOpen = strategy.level === 'open';
     const findings = await judge.look(run, isOpen ? 'peek' : 'check');
-    const stop = worst(findings);
+    const stop = findWorst(findings);
     if (stop) return stop;
 
     const demanded = findings.some((f) => f.outcome === 'challenged' || f.isProtected);

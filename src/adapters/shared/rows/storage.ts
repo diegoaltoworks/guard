@@ -6,21 +6,21 @@ import { openRow } from './view.js';
 import type { OpenRow } from './view.js';
 
 /** Keys that must change together share the part in {braces}, so that names the row. */
-function rowOf(key: string): string {
+function readRowId(key: string): string {
   const id = /\{(.+?)\}/.exec(key)?.[1];
   if (id === undefined) throw new Error('Every key needs a part in {braces}');
   return id;
 }
 
 /** The port, over anything that can work on one row at a time. `touch` is called when the row changes. */
-export function storageOn(
+export function createRowStorage(
   work: <T>(
     id: string,
     change: (state: RowState, now: number, touch: () => void) => T,
   ) => Promise<T>,
 ): StoragePort {
   const on = <T>(key: string, change: (row: OpenRow) => T) =>
-    work(rowOf(key), (state, now, touch) => change(openRow(state, now, touch)));
+    work(readRowId(key), (state, now, touch) => change(openRow(state, now, touch)));
 
   return {
     judge: (input) => on(input.keys.ban, (row) => judge(row, input)),
