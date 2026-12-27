@@ -35,6 +35,7 @@ local function apply(i, byBurst)
   return say(kind, 1, tonumber(ms), byBurst)
 end
 local function strike()
+  if steps == 0 then return say('ok', 0, 0, 0) end
   local strikes = redis.call('INCR', KEYS[4])
   redis.call('PEXPIRE', KEYS[4], memory)
   return apply(math.min(strikes, steps), 0)

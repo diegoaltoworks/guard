@@ -49,6 +49,7 @@ export interface JudgeInput {
     readonly persisted: string;
   };
   readonly windows: readonly Window[];
+  /** With no steps, nobody is penalised: windows are only counted. */
   readonly ladder: readonly LadderStep[];
   /** Ignored penalties within `burstMs` before jumping ahead. 0 turns it off. */
   readonly burst: number;

@@ -7,7 +7,7 @@ import type { JudgeInput, Judgement, StoragePort, Window } from '../ports/storag
 /**
  * Tests every promise in the storage port. Run it with `node --test`:
  *
- *   storageContract({ name: 'postgres', open: () => postgresStorage(pool) });
+ *   storageContract({ name: 'postgres', open: () => postgresStorage({ pool }) });
  *
  * For shared storage, return a different connection each time `open` is called,
  * so the parallel tests exercise real contention.
@@ -126,6 +126,15 @@ export function storageContract({
         await sleep(ms + 40);
         assert.equal(await state(again(i)), 'ok', 'waiting as told earns another go');
       }
+    });
+
+    it('ladder: with no steps, nobody is ever penalised', async () => {
+      const i = input({ ladder: [] }, { max: 1, onHit: 'escalate' });
+      for (const mode of ['request', 'request', 'strike', 'exhausted', 'failure'] as const) {
+        const j = await a.judge(again({ ...i, mode }));
+        assert.deepEqual([j.state, j.started, j.retryMs], ['ok', false, 0], mode);
+      }
+      assert.equal(await state({ ...i, mode: 'check' }), 'ok');
     });
 
     it('ladder: challenge holds until its key is removed, then ban never ends', async () => {

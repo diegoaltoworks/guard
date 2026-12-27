@@ -124,6 +124,7 @@ export function storageOn(
           return say(step.kind, { started: true, retryMs: step.ms, burst: byBurst });
         };
         const strike = () => {
+          if (!ladder.length) return say('ok');
           const n = (counts.get(keys.strikes)?.n ?? 0) + 1;
           counts.set(keys.strikes, { n, until: now + memoryMs });
           return apply(Math.min(n, ladder.length) - 1);

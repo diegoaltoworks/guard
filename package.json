@@ -111,7 +111,7 @@
     "build:node:tests": "tsc -p tsconfig.json --noCheck --noEmit false --outDir .node-build",
     "build:node:examples": "tsc -p examples --noCheck --noEmit false --rootDir examples --outDir .node-build/examples",
     "test:node": "bun run build:node && node --test .node-build/test/*.test.js .node-build/examples/*.test.js",
-    "stress": "bun run build && bun run build:node && node --test --test-timeout=180000 .node-build/stress/correctness.test.js .node-build/stress/failure.test.js",
+    "stress": "bun run build && bun run build:node && node --test --test-timeout=180000 .node-build/stress/correctness.test.js .node-build/stress/failure.test.js .node-build/stress/rules.test.js",
     "stress:databases": "bun run build && bun run build:node && node --test --test-timeout=300000 .node-build/stress/databases.test.js",
     "stress:load": "bun run build && bun run build:node && node .node-build/stress/load.js",
     "example": "bun run build && bun examples/quickstart.ts",
