@@ -211,7 +211,12 @@
       }
     },
     {
-      "files": ["src/adapters/shared/**"],
+      "files": [
+        "src/adapters/shared/**",
+        "src/adapters/guard-service/**",
+        "src/adapters/redis/{scripts,storage}.ts",
+        "src/adapters/storage/job.ts"
+      ],
       "rules": {
         "no-restricted-syntax": "off"
       }

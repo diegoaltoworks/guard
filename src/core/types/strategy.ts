@@ -2,6 +2,7 @@
 import type { ChallengePort } from '../../ports/challenge.js';
 import type { LimiterPort } from '../../ports/limiter.js';
 import type { ChallengeName, LimiterName, Per } from './registry.js';
+import type { Rules } from './rules.js';
 
 export type DurationText = `${number}${'ms' | 's' | 'm' | 'h' | 'd'}`;
 /** "30s", "10m", "1h", "7d", or a number of milliseconds. */
@@ -127,13 +128,6 @@ export interface Challenge {
  */
 export type Mode = 'enforce' | 'observe' | 'off' | 'closed';
 
-export interface Rules {
-  /** Default "enforce". */
-  readonly mode?: Mode | undefined;
-  readonly limits: Limits;
-  /** Ladder per signal name, e.g. { device: { steps: ['challenge', 'block 1h', 'ban'] } }. */
-  readonly escalation?: { readonly [P in Per]?: Escalation | undefined } | undefined;
-}
 /** Allowed once bans, blocks and limits are clear. */
 export interface OpenStrategy extends Rules {
   readonly level: 'open';

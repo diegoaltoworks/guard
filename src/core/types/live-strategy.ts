@@ -3,7 +3,8 @@ import type { ChallengePort } from '../../ports/challenge.js';
 import type { LimiterPort } from '../../ports/limiter.js';
 import type { From } from './intent.js';
 import type { ActionName } from './registry.js';
-import type { Challenge, OpenStrategy, Rules, SensitiveStrategy, Strategy } from './strategy.js';
+import type { Rules } from './rules.js';
+import type { Challenge, OpenStrategy, SensitiveStrategy, Strategy } from './strategy.js';
 
 /** Something settled later: a promise, or a function that works it out for one intent. */
 type Later<T, A extends string> = Promise<T> | ((from: From<A>) => T | Promise<T>);
