@@ -6,6 +6,8 @@ import type { Mode, Per, Status } from '../core/types.js';
  * Each call to the guard emits:
  *  - one event per gate it reaches, with `step` set
  *  - exactly one final event, with `step` unset. Count these to count calls.
+ *
+ * After a `timeout`, gates that were still at work can report later than the final event.
  */
 export type EventsPort = (what: { readonly event: GuardEvent }) => void | Promise<void>;
 
@@ -56,6 +58,7 @@ export type Detail =
   | 'failure_recorded'
   | 'signal_missing'
   | 'grant_active'
+  | 'grant_issued'
   | 'no_grant'
   | 'grant_redeemed'
   | 'challenge_issued'
@@ -75,7 +78,8 @@ export type Detail =
   | 'mode_observe'
   | 'grant_not_needed'
   | 'strategy_error'
-  | 'storage_error';
+  | 'storage_error'
+  | 'timeout';
 
 interface AnyEvent {
   /** With `observe`, the outcome is what would have happened, and `status` is what did. */

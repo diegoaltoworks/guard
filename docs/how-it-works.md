@@ -20,7 +20,7 @@ The top row is the caller's path. The bottom row is what storage holds at each p
 
 When `request` or `respond` allows it, you can act. A right answer is accepted once, so a repeat is refused.
 
-`redeem` is for a second service. `respond` returns a `grant`, and the service that performs the action uses it up. That way it checks for itself, and doesn't rely on its caller.
+`redeem` is for a second service. `respond` returns a `grant`, and the service that performs the action uses it up. That way it checks for itself that a challenge was passed.
 
 ## The client carries the challenge
 
@@ -78,8 +78,27 @@ await saveEmail(newEmail); // step 11
 
 - Both use the same storage, the same `secret` and the same rules for the action. If they shouldn't both have access to that storage, [run guard as a service](guides/run-guard-as-a-service.md).
 - The service builds the intent itself, from the change it is about to make.
-- The service always calls `redeem`, with or without a grant. There is none when the action is open or switched off, and guard knows when that is fine.
+- The service always calls `redeem`, with or without a grant. There is none when the action is switched off, or open with nothing asked, and guard knows when that is fine.
+- A grant that is sent must be good, even where none is needed.
 - The grant goes from one service to the other. The client never needs it.
+
+#### An open action in another service
+
+By default, an open action gives no grant unless there was a challenge. `redeem` then checks for blocks, bans and penalties, but it can't tell whether `request` was ever called, or whether a limit was full. The upstream server relies on the downstream one for that.
+
+To have it check for itself, set `grants: 'always'` on the strategy:
+
+```ts
+const lookup = {
+  level: 'open',
+  grants: 'always',
+  limits: [{ per: 'ip', max: 30, window: '1m' }],
+} satisfies Strategy;
+```
+
+Every allowed `request` then returns a grant, and `redeem` refuses without one. It works once, for that exact intent, and lasts 10 minutes. It costs one more write to storage for each request, so leave it off when one app both asks and acts.
+
+This grant says that the request was allowed, not that a challenge was passed. If the action needs a challenge by the time it is redeemed, it is refused.
 
 ## The shortcut: run
 
@@ -149,7 +168,7 @@ You can change most of these in [Configuration](reference/configuration.md).
 3. Is any limit full?
 4. Is a grant needed?
 
-The caller's own device and address go first. Limits that everyone shares are counted only if the caller gets that far, so a refused call leaves shared limits unchanged.
+The caller's own device and address go first. Limits that everyone shares are counted only if the caller gets that far, so a refused call leaves shared limits unchanged. A source that must pass a challenge first counts towards them when it does. If one is full by then, `respond` answers with `retryAfter`, and the same answer works later while the challenge lasts.
 
 </details>
 

@@ -1,7 +1,7 @@
 import type { AnswerFinding, Answering } from '../answering.js';
 import { readCall } from '../call.js';
 import { allowed, denied, findWorst } from '../finding.js';
-import type { Verdict } from '../finding.js';
+import type { SignalFinding, Verdict } from '../finding.js';
 import type { Judge } from '../judging.js';
 import type { Pipeline, Run } from '../pipeline.js';
 import type { Guard } from '../types.js';
@@ -34,9 +34,14 @@ export function createRespond({ handle, judge, answering }: Parts): Guard['respo
     const stop = findWorst(findings.filter((f) => f.outcome !== 'limited'));
     if (stop) return stop;
 
-    const check = () => answering.tryAnswer(run, challenge);
+    const rest: SignalFinding[] = [];
+    const check = () =>
+      answering.tryAnswer(run, challenge, async (left) => {
+        rest.push(...(await judge.countRest(run, left)));
+        return findWorst(rest);
+      });
     const checked = await gate({ step: 'verify', check });
-    if (checked.answer === 'right') await judge.relax(run, findings);
+    if (checked.answer === 'right') await judge.relax(run, [...findings, ...rest]);
     await countMistake(run, checked);
     return checked;
   }

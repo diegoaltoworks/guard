@@ -6,7 +6,7 @@ import type { SignalValue } from './call.js';
 import { denied, buildSignalFinding, wait, findWorst } from './finding.js';
 import type { Finding, SignalFinding } from './finding.js';
 import { buildJudgeInput } from './judge-input.js';
-import type { Keys } from './keys.js';
+import type { Keys, Turn } from './keys.js';
 import type { Run } from './pipeline.js';
 import { requireLimiter } from './strategy/named-ports.js';
 import type { NamedPorts } from './strategy/named-ports.js';
@@ -15,7 +15,7 @@ import { together } from './together.js';
 import type { ExternalLimit, Per, Strategy } from './types.js';
 
 /** How widely a signal is shared. Your own signals go after the caller's device and address. */
-const TURNS: Readonly<Partial<Record<Per, number>>> = {
+const TURNS: Readonly<Partial<Record<Per, Turn>>> = {
   device: 0,
   ip: 0,
   ipAgent: 0,
@@ -26,7 +26,11 @@ const TURNS: Readonly<Partial<Record<Per, number>>> = {
   channel: 2,
   action: 3,
 };
-const chooseTurn = (signal: Per) => TURNS[signal] ?? 1;
+const chooseTurn = (signal: Per): Turn => TURNS[signal] ?? 1;
+
+const nextTurn = { 0: 1, 1: 2, 2: 3, 3: 4, 4: 4 } as const;
+
+const isChallenged = (f: Finding) => f.outcome === 'challenged';
 
 const hasBanCheck = (mode: JudgeInput['mode']) =>
   mode === 'check' || mode === 'peek' || mode === 'request';
@@ -49,9 +53,10 @@ export function createJudging({
     { call, strategy }: Run,
     mode: JudgeInput['mode'],
     [signal, value]: SignalValue,
+    member?: string,
   ): Promise<SignalFinding> {
     const [judgement, banned] = await Promise.all([
-      storage.judge(buildJudgeInput(keys, { mode, call, strategy, signal, value })),
+      storage.judge(buildJudgeInput(keys, { mode, call, strategy, signal, value, member })),
       hasBanCheck(mode) && (isBanned?.({ signal, value }) ?? false),
     ]);
     if (banned) return { ...unpenalised, outcome: 'banned', detail: 'ban_active', result: denied };
@@ -75,48 +80,80 @@ export function createJudging({
     step: 'signal' | 'failure' | 'strike',
     mode: JudgeInput['mode'],
     signals: readonly SignalValue[],
+    member?: string,
   ) =>
     together(
       signals.map((signal) =>
-        run.gate({ step, signal: signal[0], check: () => judgeSignal(run, mode, signal) }),
+        run.gate({ step, signal: signal[0], check: () => judgeSignal(run, mode, signal, member) }),
       ),
     );
+
+  /** One turn: every signal in it, and every outside limiter, side by side. */
+  async function countTurn(run: Run, turn: Turn, signals: readonly SignalValue[], member?: string) {
+    const limiters = run.strategy.limits.filter(isExternal);
+    const [judged, limited] = await together([
+      judgeEach(run, 'signal', 'request', signals, member),
+      together(
+        limiters
+          .filter((limit) => chooseTurn(limit.per) === turn)
+          .map((limit) =>
+            run.gate({
+              step: 'limiter',
+              signal: limit.per,
+              check: () => countInLimiter(run, limit),
+            }),
+          ),
+      ),
+    ]);
+    return [...judged, ...limited];
+  }
+
+  /** The signals of a call by turn. Those with nothing to count go first, so they add no round trip. */
+  function planTurns({ call, strategy }: Run) {
+    const counted = countedSignals(strategy);
+    const plan = new Map<Turn, SignalValue[]>();
+    for (const found of buildSignals(call)) {
+      const turn = counted.has(found[0]) ? chooseTurn(found[0]) : 0;
+      plan.set(turn, [...(plan.get(turn) ?? []), found]);
+    }
+    return [...plan].sort(([a], [b]) => a - b);
+  }
 
   return {
     /**
      * Checks the caller first, and what everyone shares last, stopping at the first refusal. So a
-     * caller who is refused never uses up a limit that others need. Signals with nothing to count
-     * go first too, so a strategy with no shared limits costs one round trip.
+     * caller who is refused never uses up a limit that others need. Nor does one who must pass a
+     * challenge first: from there on, it only looks for bans and penalties. `uncounted` is the
+     * first turn that was left out, for `countRest` to count once the challenge is passed.
      */
-    async countRequest(run: Run): Promise<readonly SignalFinding[]> {
-      const { call, strategy, gate } = run;
-      const counted = countedSignals(strategy);
-      const turn = ([signal]: SignalValue) => (counted.has(signal) ? chooseTurn(signal) : 0);
-      const signals = buildSignals(call);
-      const limiters = strategy.limits.filter(isExternal);
-
+    async countRequest(
+      run: Run,
+    ): Promise<{ readonly findings: readonly SignalFinding[]; readonly uncounted: Turn }> {
       const findings: SignalFinding[] = [];
-      for (const now of [...new Set(signals.map(turn))].sort((a, b) => a - b)) {
-        const [judged, limited] = await together([
-          judgeEach(
-            run,
-            'signal',
-            'request',
-            signals.filter((s) => turn(s) === now),
-          ),
-          together(
-            limiters
-              .filter((limit) => chooseTurn(limit.per) === now)
-              .map((limit) =>
-                gate({
-                  step: 'limiter',
-                  signal: limit.per,
-                  check: () => countInLimiter(run, limit),
-                }),
-              ),
-          ),
-        ]);
-        findings.push(...judged, ...limited);
+      let uncounted: Turn = 4;
+      for (const [turn, signals] of planTurns(run)) {
+        const isCounting = turn < uncounted;
+        const found = isCounting
+          ? await countTurn(run, turn, signals)
+          : await judgeEach(run, 'signal', 'peek', signals);
+        findings.push(...found);
+        if (findWorst(findings)) break;
+        // When observing, nobody is really challenged, so everything counts.
+        if (isCounting && run.strategy.mode !== 'observe' && found.some(isChallenged))
+          uncounted = nextTurn[turn];
+      }
+      return { findings, uncounted };
+    },
+
+    /** Counts what `countRequest` left out, as one entry however often it is done. */
+    async countRest(
+      run: Run,
+      { uncounted, member }: { readonly uncounted: Turn; readonly member: string },
+    ): Promise<readonly SignalFinding[]> {
+      const findings: SignalFinding[] = [];
+      for (const [turn, signals] of planTurns(run)) {
+        if (turn < uncounted) continue;
+        findings.push(...(await countTurn(run, turn, signals, member)));
         if (findWorst(findings)) break;
       }
       return findings;
@@ -147,7 +184,7 @@ export function createJudging({
      * window. Other limits keep counting, and strikes stay.
      */
     async relax({ call, strategy }: Run, findings: readonly Finding[]) {
-      const met = new Set(findings.filter((f) => f.outcome === 'challenged').map((f) => f.signal));
+      const met = new Set(findings.filter(isChallenged).map((f) => f.signal));
       const signals = buildSignals(call).filter(([signal]) => met.has(signal));
       await Promise.all(
         signals.map(([signal, value]) => {

@@ -29,6 +29,7 @@ Guard is provided as is, under the [MIT licence](LICENSE).
 - If another service sends or checks codes, have it accept calls only from the guard's app. A direct call skips the limits on codes and tries.
 - Keep a grant between your own services, and out of URLs and logs. Until `redeem`, whoever holds it can perform that one action.
 - If one service calls `respond` and another performs the action, call `redeem` in the second, whether or not it was given a grant. Without it, that service relies on its caller.
+- If that action is `open`, also set `grants: 'always'`. Otherwise `redeem` can't tell whether `request` was called, or whether a limit was full.
 - If several apps use the guard, [run it as a service](docs/guides/run-guard-as-a-service.md). Give each app its own token and only the calls it makes, and let only the service reach the storage. The service relies on the signals that apps send.
 - Keep `secret` private and random. Changing it resets all counters, blocks, bans and challenges held in storage.
 - Use `protect` for a `subject`, not a wait, block or ban. Those would also apply to its owner.

@@ -13,7 +13,7 @@ export interface AnsweredChallenge extends ChallengeToAnswer {
 }
 
 /**
- * What `respond` gives for a right answer, and `redeem` uses up. Its id is new, and is not the
+ * What `respond` gives for a right answer, and `redeem` uses up. With `grants: 'always'`, `request` gives one too. Its id is new, and is not the
  * challenge's. Whoever holds it can act once, so keep it between your own services.
  */
 export interface Grant {
@@ -34,7 +34,7 @@ export interface RespondArgs<A extends string = ActionName> extends CallArgs<A> 
   readonly challenge: AnsweredChallenge;
 }
 export interface RedeemArgs<A extends string = ActionName> extends CallArgs<A> {
-  /** Whatever `respond` gave you. Leave it out if there was none: the guard knows whether one is needed. */
+  /** From the allowed result. Leave it out if there was none: the guard knows whether one is needed. */
   readonly grant?: Grant | undefined;
 }
 export interface RunArgs<A extends string = ActionName, T = unknown> extends CallArgs<A> {

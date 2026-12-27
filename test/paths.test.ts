@@ -128,6 +128,7 @@ const climb = (...steps: Escalation['steps']) =>
     limits: [{ per: 'ip', max: 1, window: '1m', onHit: 'escalate' }],
     escalation: { ip: { steps } },
   });
+const shared = { per: 'action', max: 2, window: '1m' } as const;
 const guarded = open({
   limits: [...limits, { per: 'subject', max: 1, window: '1m', onHit: 'protect' }],
 });
@@ -234,6 +235,16 @@ const run: Record<string, (w: World) => Promise<Seen[]>> = {
   'step-challenge': async (w) => {
     await first(w, climb('challenge', 'block 1h'));
     return [await w.request(), await w.respond(), await w.redeem()];
+  },
+  'shared-full': async (w) => {
+    const strategy = climb('challenge', 'block 1h');
+    await first(w, { ...strategy, limits: [...strategy.limits, shared] });
+    const a = await w.request();
+    await w.request({ visitor: 'other', signals: { ip: '2' } });
+    const b = await w.respond();
+    w.later(60_001);
+    assert.equal((await w.respond()).result, 'allowed', 'the same answer works later');
+    return [a, b];
   },
   'step-block': async (w) => {
     await first(w, climb('block 1h'));
@@ -360,6 +371,18 @@ const run: Record<string, (w: World) => Promise<Seen[]>> = {
     return [a, await w.respond()];
   },
   'used-twice': async (w) => [...(await proved(w)), await w.redeem(), await w.redeem()],
+  'open-used-twice': async (w) => {
+    await first(w, climb('challenge', 'block 1h'));
+    return [await w.request(), await w.respond(), await w.redeem(), await w.redeem()];
+  },
+  'grant-each-time': async (w) => {
+    w.strategy = open({ grants: 'always' });
+    return [await w.request(), await w.redeem()];
+  },
+  'grant-left-out': async (w) => {
+    w.strategy = open({ grants: 'always' });
+    return [await w.request(), await w.redeem({ visitor: 'without it' })];
+  },
   'details-changed': async (w) => [...(await proved(w)), await w.redeem({ metadata: { to: 'Y' } })],
   'grant-late': async (w) => {
     const a = await proved(w);
@@ -504,6 +527,7 @@ describe('every path on the map', () => {
       'verify_error',
       'grant_not_needed',
       'grant_redeemed',
+      'grant_issued',
       'no_grant',
       'failure_recorded',
       'protect_started',

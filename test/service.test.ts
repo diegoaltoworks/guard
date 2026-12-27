@@ -423,4 +423,29 @@ describe('when the guard service is down', () => {
     assert.throws(() => remoteGuard({ url: 'ftp://guard.internal', allowHttp: true }), /https/);
     remoteGuard({ url: 'http://guard.internal', allowHttp: true });
   });
+
+  it('an upstream app can not act on an open action that the guard never allowed', async () => {
+    const guard = createGuard({
+      storage: memoryStorage(),
+      secret,
+      strategies: {
+        look: { level: 'open', grants: 'always', limits: [{ per: 'ip', max: 1, window: '1m' }] },
+      },
+    });
+    const apps = [
+      { name: 'downstream', tokens: [tokens.downstream], can: { look: ['request'] } },
+      { name: 'upstream', tokens: [tokens.upstream], can: { look: ['redeem'] } },
+    ] as const;
+    const url = await listen(guardService({ guard, appOf: appsByToken({ apps }) }));
+    const as = (name: 'downstream' | 'upstream') =>
+      remoteGuard({ url, headers: () => ({ authorization: `Bearer ${tokens[name]}` }) });
+    const asked = await as('downstream').request({ intent: look, signals });
+    assert.ok(asked.grant);
+    assert.ok((await as('downstream').request({ intent: look, signals })).retryAfter);
+    const redeem = (grant = asked.grant) => as('upstream').redeem({ intent: look, signals, grant });
+    assert.deepEqual(await as('upstream').redeem({ intent: look, signals }), { allowed: false });
+    assert.deepEqual(await redeem({ id: 'made-up' }), { allowed: false });
+    assert.deepEqual(await redeem(), { allowed: true });
+    assert.deepEqual(await redeem(), { allowed: false });
+  });
 });

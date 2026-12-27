@@ -1,8 +1,8 @@
-import type { From, StrategySource } from '../types.js';
+import type { From } from '../types.js';
 import { isFunction, isList, isPromise, isRecord, oneOf } from '../../shared/typed.js';
 
 /** A port is an object with methods of its own, so it is left alone. */
-const isPortField = (key: string, v: unknown) =>
+export const isPortField = (key: string, v: unknown) =>
   (key === 'by' || key === 'limiter') && isRecord(v) && !isPromise(v);
 
 /** Whether anything in it must be worked out for each intent. */
@@ -47,7 +47,7 @@ export type Resolved =
  * fields are failing.
  */
 export async function resolveStrategy(
-  source: StrategySource,
+  source: unknown,
   c: From,
   closedEnds: boolean,
 ): Promise<Resolved> {

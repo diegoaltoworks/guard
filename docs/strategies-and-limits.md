@@ -25,11 +25,11 @@ Each limit says what it counts per. Each has its own counter, and any one of the
 
 ## What to count
 
-| `count`    | Counts                                          |
-| ---------- | ----------------------------------------------- |
-| `attempts` | Every request                                   |
-| `distinct` | Different subjects only                         |
-| `failures` | Each failed `respond`, and each `reportFailure` |
+| `count`    | Counts                                                   |
+| ---------- | -------------------------------------------------------- |
+| `attempts` | Every request                                            |
+| `distinct` | Different subjects only, each from when it was last seen |
+| `failures` | Each failed `respond`, and each `reportFailure`          |
 
 A failed `respond` counts by itself. Use `reportFailure` only after the guard allowed it and your own check then failed, such as a wrong password.
 

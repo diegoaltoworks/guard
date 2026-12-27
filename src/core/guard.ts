@@ -22,13 +22,15 @@ export function createGuard<A extends ActionName>(options: LiveGuardOptions<A>):
 // eslint-disable-next-line @typescript-eslint/unified-signatures
 export function createGuard<A extends ActionName>(options: GuardOptions<A>): Guard<A>;
 export function createGuard(options: GuardOptions | LiveGuardOptions): Guard {
-  const { storage, secret, isBanned, background, prefix = 'guard' } = options;
+  const { storage, secret, isBanned, background, timeoutMs, prefix = 'guard' } = options;
   if (!isSecret(secret)) throw new Error('secret must be at least 32 characters');
+  if (timeoutMs !== undefined && !(timeoutMs >= 1 && timeoutMs <= 2 ** 31 - 1))
+    throw new Error('timeoutMs must be a number of milliseconds, 1 or more');
   const ports = { challenges: options.challenges ?? {}, limiters: options.limiters ?? {} };
 
   const keys = createKeys({ secret, prefix });
   const emit = createEmit(options);
-  const handle = createPipeline(createStrategyLoader(options.strategies, ports), emit);
+  const handle = createPipeline(createStrategyLoader(options.strategies, ports), emit, timeoutMs);
 
   const judge = createJudging({ storage, keys, ports, isBanned });
   const grants = createGrants({ storage, keys });
@@ -45,6 +47,6 @@ export function createGuard(options: GuardOptions | LiveGuardOptions): Guard {
     redeem,
     run: createRun({ request, respond, redeem }),
     reportFailure: createReportFailure({ handle, judge }),
-    ...createAdmin({ storage, keys, emit }),
+    ...createAdmin({ storage, keys, emit, timeoutMs }),
   };
 }

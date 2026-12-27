@@ -13,7 +13,7 @@ For any other store, [write an adapter](../guides/write-a-storage-adapter.md).
 
 ## Redis
 
-Give your client a timeout. The guard has none of its own, so without one a Redis that hangs makes every call hang too, and `onStorageError` never applies:
+Give your client a timeout. Without one, a Redis that hangs makes every call hang too, and `onStorageError` never applies:
 
 ```ts
 const client = new Redis(url, { commandTimeout: 500, maxRetriesPerRequest: 1 });
@@ -110,7 +110,7 @@ It works on the main thread, so a wait for another process holds up everything e
 - **Connect to the primary**, never to a copy that may be behind. If something in between shares out reads, turn that off for the guard.
 - **Allow several connections for each call:** one for each signal you pass. See [Run several copies](../guides/run-several-copies.md#size-the-connections).
 
-- **Set timeouts**, as above. The guard has none of its own.
+- **Set timeouts**, as above, and [`timeoutMs`](../guides/run-several-copies.md#set-timeouts-from-the-inside-out) for the call as a whole.
 - **Clear out old rows on a schedule** in Postgres, MySQL and SQLite: delete where `expires_at` is in the past, in milliseconds. Leave those where it is null: they hold a ban with no end.
 - **Keep the clocks in sync** if you use MongoDB, DynamoDB or SQLite. They go by your server's clock. The others go by the database's.
 - **Copies can be behind.** If a database fails over to a copy that had not caught up, a used grant can come back, as with Redis. Ask Postgres and MySQL to wait for a copy to confirm.

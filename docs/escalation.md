@@ -16,7 +16,7 @@ Choose any steps in any order. The last one repeats. Blocks and bans apply acros
 
 ## What adds a strike
 
-- A full limit with `onHit: 'escalate'`.
+- A full limit with `onHit: 'escalate'`. It can count requests, different subjects, or failures, including the ones you [report](guides/protect-a-login-or-lookup.md#slow-down-one-source).
 - Using up every try on a challenge.
 - Ignoring a challenge 50 times in an hour. Change it with `persist`, or `{ max, window }`.
 
@@ -30,6 +30,10 @@ Ignoring a wait or a challenge 20 times in a minute goes straight to the first b
 - Letting a code run out. The next request sends another.
 
 An unanswered challenge step clears after a day, or after `forgetAfter`, and the strikes clear with it. Passing the challenge clears it at once and opens the limits again, but the strikes stay.
+
+## What is protected
+
+Protection belongs to the subject, not to one action. While it lasts, every action on that subject asks for a challenge, if its strategy has one. An action with no `challenge` has no way to ask, so it carries on as before, in `request` and in `redeem`.
 
 ## Sharing strikes
 

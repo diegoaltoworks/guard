@@ -4,6 +4,7 @@ import type { RedisEval } from './clients.js';
 import {
   AGE,
   CREATE,
+  GRANT,
   INTENT,
   JUDGE,
   MARK,
@@ -101,6 +102,9 @@ export function redisStorage({ run: send }: { readonly run: RedisEval }): Storag
     },
     async passChallenge({ key, grantKey, grantMs }) {
       return Number(await run(PASS, [key, grantKey], [String(grantMs)])) === 1;
+    },
+    async createGrant({ key, intentHash, ttlMs }) {
+      await run(GRANT, [key], [intentHash, String(ttlMs)]);
     },
     async grantAge({ key, intentHash }) {
       const age = Number(await run(AGE, [key], [intentHash]));

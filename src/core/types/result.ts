@@ -3,7 +3,7 @@ import type { ChallengeToAnswer, Grant } from './calls.js';
 
 export interface Allowed {
   readonly allowed: true;
-  /** To pass to `redeem`. Only there if a challenge was passed. */
+  /** To pass to `redeem`. There if a challenge was passed, or always with `grants: 'always'`. */
   readonly grant?: Grant | undefined;
   readonly challenge?: undefined;
   readonly retryAfter?: undefined;

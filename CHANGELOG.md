@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+**Before you upgrade:** update every copy before you set `grants` in a flag, because older ones refuse a strategy with a field they don't know. If you wrote an adapter that implements the storage port itself, add `createGrant`, and run `storageContract` again. One made with `storageFrom` needs no change.
+
+- **`redeem`:** a grant that is sent must be good, on any action. Before, an open action that no longer needed one accepted a grant that was used, too old or for another intent
+- **`grants: 'always'`:** a new setting for a strategy. Every allowed `request` returns a grant, and `redeem` needs it, so a service that performs an open action can check that the guard allowed it. See [An open action in another service](docs/how-it-works.md#an-open-action-in-another-service)
+- **Shared limits:** a source that is over its own limit and must pass a challenge no longer uses up the limits that others share. It counts towards them when it passes, and `respond` answers with `retryAfter` if one is full
+- **`distinct`:** a subject counts from the last time it was seen, not the first. Before, more than `max` subjects could fall in one window
+- **Protection:** an open action with no `challenge` carries on when its subject is protected by another action. Before, `request` allowed it and `redeem` refused
+- **Strategies:** the guard keeps a frozen copy of what it has checked. Before, a live strategy that was changed in place was not checked again
+- **`timeoutMs`:** a new option for `createGuard`, for one whole call. After that it answers as if storage were down
+- **Events:** new details `grant_issued` and `timeout`
+- **`examples/login.ts`:** one address with many wrong passwords now waits, longer each time
+
 ## 0.1.2
 
 - **Redis:** a storage call that escalates with no steps now does nothing, as with every other store. Before, it wrote a ban with no end. A guard refuses such a strategy, so this only concerns code that calls the storage port itself

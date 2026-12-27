@@ -67,4 +67,56 @@ onEachStore(({ storage, pass }) => {
     );
     assert.equal(await login('ada', 'right'), 'in');
   });
+
+  it('login: reported failures make a source wait, longer each time, and nobody else', async () => {
+    const { guard, raw } = setup(storage, {
+      login: {
+        limits: [{ per: 'ip', count: 'failures', max: 3, window: '15m', onHit: 'escalate' }],
+        escalation: { ip: { steps: ['wait 150ms', 'wait 300ms', 'block 1h'] } },
+      },
+    });
+    const from = (ip: string) => ({
+      resource: 'account',
+      subject: 'ada',
+      action: 'login' as const,
+      signals: { ip },
+    });
+    const login = async (ip: string, password: string) => {
+      const result = await guard.request(from(ip));
+      if (!result.allowed) return next(result);
+      if (password === 'right') return 'in';
+      await guard.reportFailure(from(ip));
+      return 'wrong';
+    };
+    const failThreeTimes = async () => {
+      for (let i = 0; i < 3; i++) assert.equal(await login('1', 'wrong'), 'wrong');
+    };
+    for (const wait of [150, 300]) {
+      await failThreeTimes();
+      assert.equal(await login('1', 'right'), 'wait', 'even with the right password');
+      assert.equal(await login('2', 'right'), 'in', 'the account is open to everyone else');
+      await pass(wait + 30);
+      assert.equal(await login('1', 'right'), 'in', 'waiting is enough');
+    }
+    await failThreeTimes();
+    const { retryAfter } = await raw.request({
+      intent: { resource: 'account', subject: 'ada', action: 'login' },
+      signals: { ip: '1' },
+    });
+    assert.ok(retryAfter !== undefined && retryAfter > 3_000, 'the third time is a block');
+  });
+
+  it('failures that arrive together, or during a wait, are one strike', async () => {
+    const { guard } = setup(storage, {
+      login: {
+        limits: [{ per: 'ip', count: 'failures', max: 2, window: '15m', onHit: 'escalate' }],
+        escalation: { ip: { steps: ['wait 200ms', 'ban'] } },
+      },
+    });
+    const c = { ...base, action: 'login' as const };
+    await Promise.all(Array.from({ length: 10 }, () => guard.reportFailure(c)));
+    assert.equal(next(await guard.request(c)), 'wait');
+    await pass(230);
+    assert.equal(next(await guard.request(c)), 'allowed');
+  });
 });

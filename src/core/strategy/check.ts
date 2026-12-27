@@ -9,6 +9,7 @@ import type { NamedPorts } from './named-ports.js';
 
 const isLevel = oneOf('open', 'sensitive');
 const isMode = oneOf('enforce', 'observe', 'off', 'closed');
+const isGrants = oneOf('challenged', 'always');
 const isStorageErrorResult = oneOf('denied', 'allowed');
 
 /**
@@ -35,12 +36,16 @@ export function checkStrategy(
 }
 
 function checkLevel({ fail }: Checker, strategy: Readonly<Record<string, unknown>>) {
-  const { level, mode, challenge, onStorageError } = strategy;
+  const { level, mode, challenge, grants, onStorageError } = strategy;
   if (!isLevel(level)) fail('needs a level: "open" or "sensitive"');
   if (level === 'sensitive' && challenge === undefined)
     fail('is sensitive, so it needs a challenge');
   if (level === 'sensitive' && onStorageError === 'allowed')
     fail("is sensitive, so it can't allow anything when storage is down");
+  if (grants !== undefined && !isGrants(grants))
+    fail(`has an unknown grants "${describeValue(grants)}"`);
+  if (grants === 'always' && onStorageError === 'allowed')
+    fail("always gives a grant, so it can't allow anything when storage is down");
   if (onStorageError !== undefined && !isStorageErrorResult(onStorageError))
     fail('has an unknown onStorageError');
   if (mode !== undefined && !isMode(mode)) fail(`has an unknown mode "${describeValue(mode)}"`);

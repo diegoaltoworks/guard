@@ -7,7 +7,7 @@ import { challenged, denied, wait } from './finding.js';
 import type { Finding } from './finding.js';
 import type { IssueQuota } from './issue-quota.js';
 import { readId } from './keys.js';
-import type { Keys } from './keys.js';
+import type { Keys, Turn } from './keys.js';
 import type { Run } from './pipeline.js';
 import { requireChallenge } from './strategy/named-ports.js';
 import type { NamedPorts } from './strategy/named-ports.js';
@@ -95,13 +95,13 @@ export function createIssuing({
   }
 
   return {
-    async startChallenge(run: Run, held: Held): Promise<Finding> {
+    async startChallenge(run: Run, held: Held, uncounted: Turn): Promise<Finding> {
       const { call, strategy, gate } = run;
       const { discreet, expiresMs } = buildChallengeSettings(strategy);
       const pending = await continueOrEnd(call, held);
       if (pending) return pending;
 
-      const id = randomUUID();
+      const id = keys.challengeId(randomUUID(), uncounted);
       // Created first, so an answer can never arrive before it would work.
       await storage.createChallenge({
         key: keys.challenge(id),

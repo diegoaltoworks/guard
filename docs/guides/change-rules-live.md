@@ -15,6 +15,8 @@ Go from `observe` to `enforce`, one action at a time. Observing keeps its own st
 
 `observe` and `off` leave a sensitive action unprotected: `respond` and `redeem` let everyone through too. Restrict who can set them, and alert when `mode` is not `enforce`.
 
+With `grants: 'always'`, a request that was allowed while the mode was `off` or `observe` has no grant. If you switch to `enforce` before it is redeemed, it is refused, and the user asks again.
+
 ## Drive it from flags
 
 Keep safe defaults in code. Let a flag replace any field.
@@ -71,7 +73,7 @@ Handle both answers from `request`: allowed, and a challenge. If another service
 2. Before any good strategy arrives, the defaults apply. They are checked at startup.
 3. With neither, the guard refuses.
 
-An invalid strategy counts as a failure, so a typing error is never applied. Each failure emits `strategy_error`. The last good strategy is held in each process, so a restart goes back to the defaults.
+An invalid strategy counts as a failure, so a typing error is never applied. The guard copies and checks the rules on every call, so a change to an object that you return each time is checked too. Each failure emits `strategy_error`. The last good strategy is held in each process, so a restart goes back to the defaults.
 
 Some flag clients hide a failure and return nothing. The guard then sees no changes, and the defaults apply. Choose defaults you would be happy to run during an outage.
 

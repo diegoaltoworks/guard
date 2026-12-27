@@ -50,7 +50,7 @@ function column(name, y) {
 column('request', TOP);
 let y = column('respond', TOP);
 y = column('redeem', y + 10);
-action = { x: 716, y: y + 4, w: BOX, h: 44 };
+const action = { x: 716, y: y + 4, w: BOX, h: 44 };
 column('report', y + 74);
 const H = bottom + 14;
 const all = Object.entries(calls).flatMap(([c, { rows }]) =>

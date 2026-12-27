@@ -2,6 +2,7 @@
 import type { AdminCall } from '../../ports/events.js';
 import type { StoragePort } from '../../ports/storage.js';
 import { toMs } from '../../shared/duration.js';
+import { OutOfTime, startTimeLimit } from '../../shared/time-limit.js';
 import type { Keys } from '../keys.js';
 import { startStopwatch } from '../report.js';
 import type { Emit } from '../report.js';
@@ -11,6 +12,7 @@ interface Parts {
   readonly storage: StoragePort;
   readonly keys: Keys;
   readonly emit: Emit;
+  readonly timeoutMs: number | undefined;
 }
 interface Who {
   readonly signal: Per;
@@ -21,16 +23,21 @@ export function createAdmin({
   storage,
   keys,
   emit,
+  timeoutMs,
 }: Parts): Pick<Guard, 'ban' | 'unban' | 'block' | 'unblock'> {
   async function reported(call: AdminCall, signal: Per, change: () => Promise<void>) {
     const elapsed = startStopwatch();
     const event = { action: 'admin', mode: 'enforce', call, signal } as const;
+    const time = startTimeLimit(timeoutMs);
     try {
-      await change();
+      await time.within(change());
     } catch (error) {
-      const failure = { outcome: 'error', detail: 'storage_error', error } as const;
+      const detail = error instanceof OutOfTime ? 'timeout' : 'storage_error';
+      const failure = { outcome: 'error', detail, error } as const;
       emit({ ...event, ...failure, durationMs: elapsed() });
       throw error;
+    } finally {
+      time.end();
     }
     emit({ ...event, outcome: 'done', durationMs: elapsed() });
   }

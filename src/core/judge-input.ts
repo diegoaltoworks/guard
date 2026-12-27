@@ -13,11 +13,13 @@ export interface Judging {
   readonly strategy: Strategy;
   readonly signal: Per;
   readonly value: string;
+  /** Counting it twice under one name counts once. Default: a new one. */
+  readonly member?: string | undefined;
 }
 
 export function buildJudgeInput(
   keys: Keys,
-  { mode, call, strategy, signal, value }: Judging,
+  { mode, call, strategy, signal, value, member }: Judging,
 ): JudgeInput {
   const { action } = call.intent;
   const at = (suffix: string) => keys.signal({ signal, value, suffix, strategy });
@@ -45,7 +47,7 @@ export function buildJudgeInput(
     },
     windows: limits.map((l) => ({
       key: at(buildWindowName(action, l.count, l.window)),
-      member: l.count === 'distinct' ? keys.subject(call) : randomUUID(),
+      member: l.count === 'distinct' ? keys.subject(call) : (member ?? randomUUID()),
       windowMs: toMs(l.window),
       max: l.max,
       onHit: l.onHit ?? 'wait',

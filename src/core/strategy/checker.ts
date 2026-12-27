@@ -4,7 +4,7 @@ import { isRecord } from '../../shared/typed.js';
 
 /** Every field there is. One that isn't here is an error, because a misspelt rule would otherwise be silently absent. */
 const FIELDS = {
-  strategy: ['mode', 'level', 'limits', 'escalation', 'challenge', 'onStorageError'],
+  strategy: ['mode', 'level', 'limits', 'escalation', 'challenge', 'grants', 'onStorageError'],
   limit: ['limiter', 'per', 'count', 'max', 'window', 'onHit', 'protectFor'],
   external: ['per', 'limiter', 'onHit'],
   escalation: ['steps', 'burst', 'persist', 'forgetAfter', 'shared'],

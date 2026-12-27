@@ -1,8 +1,10 @@
 /** Runs a call as a list of gates: an event for each one, then exactly one final event. */
 import type { EventsPort, GuardEvent, GuardedCall, Step } from '../ports/events.js';
 import { quietly } from '../shared/quietly.js';
+import { OutOfTime } from '../shared/time-limit.js';
+import type { TimeLimit } from '../shared/time-limit.js';
 import type { Call } from './call.js';
-import { buildEventFields } from './finding.js';
+import { buildEventFields, denied } from './finding.js';
 import type { Finding, Verdict } from './finding.js';
 import { toLogs, toMetrics } from './observe.js';
 import type { GuardOptions, Mode, Per, Result } from './types.js';
@@ -48,16 +50,20 @@ export async function runGates(
   emit: Emit,
   {
     whenDown,
+    time,
     body,
     ...about
   }: Labels & {
     /** The answer if the storage fails. */
     readonly whenDown: Result;
+    readonly time: TimeLimit;
     readonly body: (gate: Gate) => Promise<Verdict>;
   },
 ): Promise<Result> {
   const labels = buildLabels(about);
+  let isChallenging = false;
   const gate: Gate = async ({ step, signal, check }) => {
+    if (step === 'challenge') isChallenging = true;
     const elapsed = startStopwatch();
     const by = signal === undefined ? {} : { signal };
     try {
@@ -72,12 +78,16 @@ export async function runGates(
   };
 
   const elapsed = startStopwatch();
-  const verdict = await body(gate).catch((error: unknown): Verdict => ({
-    outcome: 'error',
-    detail: 'storage_error',
-    error,
-    result: whenDown,
-  }));
+  const verdict = await time.within(body(gate)).catch((error: unknown): Verdict => {
+    const isLate = error instanceof OutOfTime;
+    return {
+      outcome: 'error',
+      detail: isLate ? 'timeout' : 'storage_error',
+      error,
+      // Slow issuing is no reason to let someone skip the challenge.
+      result: isLate && isChallenging ? denied : whenDown,
+    };
+  });
   const { result } = verdict;
   const status = result.allowed ? 'allowed' : 'denied';
   emit({

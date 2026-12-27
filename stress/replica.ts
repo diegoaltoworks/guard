@@ -80,6 +80,20 @@ if (process.send) {
         level: 'open',
         limits: [{ per: 'device', count: 'distinct', max: 5, window: '1h' }],
       },
+      visit: {
+        level: 'open',
+        grants: 'always',
+        limits: [{ per: 'ip', max: HUGE, window: '1m' }],
+      },
+      capped: {
+        level: 'open',
+        limits: [
+          { per: 'ip', max: 1, window: '1h', onHit: 'escalate' },
+          { per: 'action', max: 20, window: '1h' },
+        ],
+        escalation: { ip: { steps: ['challenge'], burst: 0, persist: 0 } },
+        challenge: { ...challenge, issues: { max: HUGE, window: '1h' } },
+      },
       climb: {
         level: 'open',
         limits: [{ per: 'ip', max: 10, window: '1h', onHit: 'escalate' }],

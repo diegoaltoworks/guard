@@ -33,6 +33,24 @@ The rule that leads to step 8 is a limit on failures for the account:
 
 The account is protected, not locked. Its owner enters a code and carries on.
 
+### Slow down one source
+
+The same reports can make a source wait, and longer each time. Count its failures too, and give it a ladder:
+
+```ts
+const login = {
+  level: 'open',
+  limits: [{ per: 'ip', count: 'failures', max: 10, window: '15m', onHit: 'escalate' }],
+  escalation: { ip: { steps: ['wait 30s', 'wait 5m', 'block 1h'] } },
+} satisfies Strategy;
+```
+
+Every tenth failure in the window is a strike. The first gives a wait of 30 seconds, the second 5 minutes, and the third a block. `request` then answers with `retryAfter`, even for the right password. Other sources, and the account, are unaffected.
+
+Failures that arrive during a wait add no strike. For a shorter leash, count per `device` with a lower `max`.
+
+### Check the password before sending a code
+
 At step 9 your `send` function checks the password, and returns `false` if it is wrong. No code is sent, and the reply at step 10 is the same.
 
 The whole thing is in [examples/login.ts](../../examples/login.ts).

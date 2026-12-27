@@ -12,5 +12,6 @@ A source climbs a ladder of wait, challenge, block and ban. A subject is never b
 
 ## Consequences
 
+- Protection covers the subject in every action, and applies where the strategy has a challenge. An action without one is unaffected.
 - A protected subject stays available to its owner, who passes a challenge. [Shared limits are divided](shares.md) keeps challenges available for them.
 - `protect` needs someone to ask, so a subject with nobody cannot be opened until protection ends.

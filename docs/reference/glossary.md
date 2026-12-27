@@ -49,7 +49,7 @@ _Avoid_: puzzle
 
 **Answer**: what the person gives to a challenge, such as a code. `respond` sends it, and a challenge port verifies it.
 
-**Grant**: proof that a challenge was passed. Not the same as being allowed. `respond` returns it with an id of its own, and it has a time to live.
+**Grant**: proof, for one use, that the guard allowed one exact intent. `respond` returns it when a challenge is passed. With `grants: 'always'`, `request` returns one too, which does not count as a passed challenge. It has an id of its own and a time to live.
 _Avoid_: elevation, elevated, voucher
 
 **Redeem**: use a grant, in the service that performs the action. It works once.
@@ -75,7 +75,7 @@ _Avoid_: backoff, cooldown
 
 **Ban**: a refusal by every strategy, with or without an end.
 
-**Protect**: challenge everyone who touches a subject, and refuse nobody.
+**Protect**: challenge everyone who touches a subject, in every action that has a challenge, and refuse nobody.
 
 **Decoy**: a challenge that was never sent, because the caller's details were wrong. It looks the same as a real one, but no answer to it is right.
 

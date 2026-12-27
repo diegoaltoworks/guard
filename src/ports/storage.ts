@@ -19,7 +19,7 @@ export interface LadderStep {
 
 export interface Window {
   readonly key: string;
-  /** Counted once per window. */
+  /** Counted once, from when it was last seen. */
   readonly member: string;
   readonly windowMs: number;
   readonly max: number;
@@ -87,7 +87,8 @@ export interface StoragePort {
    *     adds to `ignored`; reaching `burst` applies the first block or ban step and
    *     sets the strikes to match. A request that ignores a challenge also adds to
    *     `persisted`; reaching `persist` strikes. Time passing never strikes.
-   *  3. Windows are taken in order. A member already inside is not recounted. If full:
+   *  3. Windows are taken in order. A member already inside is not recounted, but its
+   *     time starts again. If full:
    *     `wait` returns limited; `escalate` drops the oldest entry and strikes;
    *     `protect` sets protection and carries on.
    *  A strike adds one and applies that ladder step, repeating the last. Applying a
@@ -122,6 +123,12 @@ export interface StoragePort {
     readonly grantKey: string;
     readonly grantMs: number;
   }): Promise<boolean>;
+  /** Makes a grant without a challenge. The key is new every time. */
+  createGrant(grant: {
+    readonly key: string;
+    readonly intentHash: string;
+    readonly ttlMs: number;
+  }): Promise<void>;
   /** Age in ms of the grant for this intent, or null. */
   grantAge(grant: { readonly key: string; readonly intentHash: string }): Promise<number | null>;
   /** If this intent got its grant less than `maxAgeMs` ago, deletes the grant and returns true. Only one call can win. */

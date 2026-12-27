@@ -181,13 +181,22 @@ An open action now challenges this source.
 
 1. `request`: **denied, challenge**. One strike, and a challenge is issued.
 2. `respond`: **allowed**. The answer is right. The challenge becomes a grant.
-3. `redeem`: **allowed**. The right answer cleared this source, so nothing is owed. The action runs.
+3. `redeem`: **allowed**. The grant is wiped, and the action runs once.
+
+### A shared limit is full by the time they answer
+
+A challenged source counts towards shared limits only once it passes.
+
+![A shared limit is full by the time they answer](../../assets/paths/20-shared-full.svg)
+
+1. `request`: **denied, challenge**. One strike, and a challenge is issued. Shared limits are left alone.
+2. `respond`: **denied, wait**. The same answer works once there is room.
 
 ### Escalate to a block
 
 This strike lands on a block step.
 
-![Escalate to a block](../../assets/paths/20-step-block.svg)
+![Escalate to a block](../../assets/paths/21-step-block.svg)
 
 1. `request`: **denied, wait**. One strike.
 
@@ -195,7 +204,7 @@ This strike lands on a block step.
 
 The last step.
 
-![Escalate to a ban](../../assets/paths/21-step-ban.svg)
+![Escalate to a ban](../../assets/paths/22-step-ban.svg)
 
 1. `request`: **denied**. No time is given.
 
@@ -203,7 +212,7 @@ The last step.
 
 Too many tries on one subject. Its owner passes a challenge and carries on.
 
-![Protect the subject](../../assets/paths/22-protect.svg)
+![Protect the subject](../../assets/paths/23-protect.svg)
 
 1. `request`: **denied, challenge**. Everyone is challenged for this subject.
 2. `respond`: **allowed**. The answer is right. The challenge becomes a grant.
@@ -213,7 +222,7 @@ Too many tries on one subject. Its owner passes a challenge and carries on.
 
 Asking early never shortens it.
 
-![Asked again during a wait](../../assets/paths/23-still-waiting.svg)
+![Asked again during a wait](../../assets/paths/24-still-waiting.svg)
 
 1. `request`: **denied, wait**. The time that is left.
 
@@ -221,7 +230,7 @@ Asking early never shortens it.
 
 Ignoring a wait or a challenge that fast jumps straight to block.
 
-![20 requests in a minute](../../assets/paths/24-burst.svg)
+![20 requests in a minute](../../assets/paths/25-burst.svg)
 
 1. `request`: **denied, wait**. Skips the steps between.
 
@@ -229,7 +238,7 @@ Ignoring a wait or a challenge that fast jumps straight to block.
 
 Counted over an hour.
 
-![Ignored a challenge 50 times](../../assets/paths/25-persist.svg)
+![Ignored a challenge 50 times](../../assets/paths/26-persist.svg)
 
 1. `request`: **denied, wait**. Moves up one step: here, a block.
 
@@ -237,11 +246,11 @@ Counted over an hour.
 
 The first challenge is still waiting for an answer.
 
-![Asked again during a challenge](../../assets/paths/26-challenge-open.svg)
+![Asked again during a challenge](../../assets/paths/27-challenge-open.svg)
 
 1. `request`: **denied, challenge**. Not issued again. This request counts as ignoring it.
 2. `respond`: **allowed**. The answer is right. The challenge becomes a grant.
-3. `redeem`: **allowed**. The right answer cleared this source, so nothing is owed. The action runs.
+3. `redeem`: **allowed**. The grant is wiped, and the action runs once.
 
 ## Issuing the challenge
 
@@ -249,7 +258,7 @@ The first challenge is still waiting for an answer.
 
 You still hold a grant for this exact intent, and send it.
 
-![Already proved it](../../assets/paths/27-grant-held.svg)
+![Already proved it](../../assets/paths/28-grant-held.svg)
 
 1. `request`: **allowed**. No second challenge.
 2. `redeem`: **allowed**. The grant is wiped, and the action runs once.
@@ -258,7 +267,7 @@ You still hold a grant for this exact intent, and send it.
 
 A sensitive action, and your provider finds nobody for this subject.
 
-![Nobody to ask](../../assets/paths/28-no-recipient.svg)
+![Nobody to ask](../../assets/paths/29-no-recipient.svg)
 
 1. `request`: **denied**. Refused.
 
@@ -266,7 +275,7 @@ A sensitive action, and your provider finds nobody for this subject.
 
 An open action under protection. The reply never shows that the details are wrong.
 
-![Wrong details, same reply](../../assets/paths/29-decoy.svg)
+![Wrong details, same reply](../../assets/paths/30-decoy.svg)
 
 1. `request`: **denied, challenge**. Looks the same as a challenge being issued.
 2. `respond`: **denied, challenge**. No answer can be right.
@@ -275,7 +284,7 @@ An open action under protection. The reply never shows that the details are wron
 
 A refresh that kept its challenge id.
 
-![Same intent asked twice](../../assets/paths/30-already-sent.svg)
+![Same intent asked twice](../../assets/paths/31-already-sent.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `request`: **denied, challenge**. Not issued again. The first challenge still works.
@@ -286,7 +295,7 @@ A refresh that kept its challenge id.
 
 A refresh that kept nothing. The guard cannot tell it is the same person.
 
-![The challenge id was lost](../../assets/paths/31-lost-id.svg)
+![The challenge id was lost](../../assets/paths/32-lost-id.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `request`: **denied, challenge**. A second challenge, with a new challenge id.
@@ -297,7 +306,7 @@ A refresh that kept nothing. The guard cannot tell it is the same person.
 
 The same challenge id, with a different intent.
 
-![A changed mind](../../assets/paths/32-replaced.svg)
+![A changed mind](../../assets/paths/33-replaced.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `request`: **denied, challenge**. The first challenge ends, and a new one is issued.
@@ -307,7 +316,7 @@ The same challenge id, with a different intent.
 
 A subject has a set number an hour, and each source has a share.
 
-![Too many challenges for one subject](../../assets/paths/33-too-many-codes.svg)
+![Too many challenges for one subject](../../assets/paths/34-too-many-codes.svg)
 
 1. `request`: **denied, wait**. retryAfter says when.
 
@@ -315,7 +324,7 @@ A subject has a set number an hour, and each source has a share.
 
 Your email or text service is down. Asking again tries again.
 
-![Issuing failed](../../assets/paths/34-send-failed.svg)
+![Issuing failed](../../assets/paths/35-send-failed.svg)
 
 1. `request`: **denied**. Refused.
 
@@ -325,7 +334,7 @@ Your email or text service is down. Asking again tries again.
 
 One mistake costs one try.
 
-![A wrong answer, then the right one](../../assets/paths/35-wrong-then-right.svg)
+![A wrong answer, then the right one](../../assets/paths/36-wrong-then-right.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **denied, challenge**. Try again.
@@ -336,7 +345,7 @@ One mistake costs one try.
 
 The challenge ends, and the source gets a strike.
 
-![Out of tries](../../assets/paths/36-out-of-tries.svg)
+![Out of tries](../../assets/paths/37-out-of-tries.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **denied**. A new request issues a new challenge.
@@ -345,7 +354,7 @@ The challenge ends, and the source gets a strike.
 
 Five minutes, unless you change it.
 
-![The challenge expired](../../assets/paths/37-code-expired.svg)
+![The challenge expired](../../assets/paths/38-code-expired.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **denied**. A new request issues a new challenge.
@@ -354,7 +363,7 @@ Five minutes, unless you change it.
 
 Every call needs the same signals.
 
-![A signal is missing from the answer](../../assets/paths/38-respond-missing.svg)
+![A signal is missing from the answer](../../assets/paths/39-respond-missing.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **denied**. Refused. No try is used.
@@ -363,7 +372,7 @@ Every call needs the same signals.
 
 Bans come before answers.
 
-![Banned before answering](../../assets/paths/39-respond-banned.svg)
+![Banned before answering](../../assets/paths/40-respond-banned.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **denied**. Refused.
@@ -372,7 +381,7 @@ Bans come before answers.
 
 No try is used.
 
-![Blocked before answering](../../assets/paths/40-respond-blocked.svg)
+![Blocked before answering](../../assets/paths/41-respond-blocked.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **denied, wait**. retryAfter says how long is left.
@@ -381,7 +390,7 @@ No try is used.
 
 respond always refuses when it cannot check.
 
-![Storage fails while answering](../../assets/paths/41-respond-storage-down.svg)
+![Storage fails while answering](../../assets/paths/42-respond-storage-down.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **denied**. Refused.
@@ -390,7 +399,7 @@ respond always refuses when it cannot check.
 
 It could not say whether the answer is right, so it never counts as right.
 
-![Your provider is down](../../assets/paths/42-checker-down.svg)
+![Your provider is down](../../assets/paths/43-checker-down.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **denied, challenge**. One try is used.
@@ -401,18 +410,47 @@ It could not say whether the answer is right, so it never counts as right.
 
 A double click, or two servers at once.
 
-![The same grant twice](../../assets/paths/43-used-twice.svg)
+![The same grant twice](../../assets/paths/44-used-twice.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **allowed**. The answer is right. The challenge becomes a grant.
 3. `redeem`: **allowed**. The grant is wiped, and the action runs once.
 4. `redeem`: **denied**. The action does not run again.
 
+### The same grant twice, on an open action
+
+A grant that is sent has to be good, even where none is needed.
+
+![The same grant twice, on an open action](../../assets/paths/45-open-used-twice.svg)
+
+1. `request`: **denied, challenge**. One strike, and a challenge is issued.
+2. `respond`: **allowed**. The answer is right. The challenge becomes a grant.
+3. `redeem`: **allowed**. The grant is wiped, and the action runs once.
+4. `redeem`: **denied**. The action does not run again.
+
+### A grant for every allowed request
+
+grants: always, for an open action that another service performs.
+
+![A grant for every allowed request](../../assets/paths/46-grant-each-time.svg)
+
+1. `request`: **allowed**. Every check passes, and it comes with a grant.
+2. `redeem`: **allowed**. The grant is wiped, and the action runs once.
+
+### No grant, where one is always given
+
+With grants: always, redeem never takes the word of whoever calls it.
+
+![No grant, where one is always given](../../assets/paths/47-grant-left-out.svg)
+
+1. `request`: **allowed**. Every check passes, and it comes with a grant.
+2. `redeem`: **denied**. The grant was not passed on, so the action does not run.
+
 ### The intent changed
 
 The details differ from the ones approved.
 
-![The intent changed](../../assets/paths/44-details-changed.svg)
+![The intent changed](../../assets/paths/48-details-changed.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **allowed**. The answer is right. The challenge becomes a grant.
@@ -422,7 +460,7 @@ The details differ from the ones approved.
 
 Ten minutes, unless you change it.
 
-![The grant is too old](../../assets/paths/45-grant-late.svg)
+![The grant is too old](../../assets/paths/49-grant-late.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **allowed**. The answer is right. The challenge becomes a grant.
@@ -432,7 +470,7 @@ Ten minutes, unless you change it.
 
 It was open when asked. By the time it ran, it needed a challenge.
 
-![Protected in the meantime](../../assets/paths/46-now-protected.svg)
+![Protected in the meantime](../../assets/paths/50-now-protected.svg)
 
 1. `request`: **allowed**. Every check passes.
 2. `redeem`: **denied**. The action does not run.
@@ -441,7 +479,7 @@ It was open when asked. By the time it ran, it needed a challenge.
 
 Every call needs the same signals.
 
-![A signal is missing before the action](../../assets/paths/47-redeem-missing.svg)
+![A signal is missing before the action](../../assets/paths/51-redeem-missing.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **allowed**. The answer is right. The challenge becomes a grant.
@@ -451,7 +489,7 @@ Every call needs the same signals.
 
 Bans are checked on every call.
 
-![Banned before the action](../../assets/paths/48-redeem-banned.svg)
+![Banned before the action](../../assets/paths/52-redeem-banned.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **allowed**. The answer is right. The challenge becomes a grant.
@@ -461,7 +499,7 @@ Bans are checked on every call.
 
 The grant is kept for later.
 
-![Blocked before the action](../../assets/paths/49-redeem-blocked.svg)
+![Blocked before the action](../../assets/paths/53-redeem-blocked.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **allowed**. The answer is right. The challenge becomes a grant.
@@ -471,7 +509,7 @@ The grant is kept for later.
 
 Only open actions check this.
 
-![Told to wait before the action](../../assets/paths/50-redeem-waiting.svg)
+![Told to wait before the action](../../assets/paths/54-redeem-waiting.svg)
 
 1. `request`: **allowed**. Every check passes.
 2. `redeem`: **denied, wait**. The action does not run.
@@ -480,7 +518,7 @@ Only open actions check this.
 
 redeem always refuses when it cannot check.
 
-![Storage fails before the action](../../assets/paths/51-redeem-storage-down.svg)
+![Storage fails before the action](../../assets/paths/55-redeem-storage-down.svg)
 
 1. `request`: **denied, challenge**. A challenge is issued: a code is sent.
 2. `respond`: **allowed**. The answer is right. The challenge becomes a grant.
@@ -492,7 +530,7 @@ redeem always refuses when it cannot check.
 
 The guard says yes, then your own check says no.
 
-![A wrong password](../../assets/paths/52-failure-counted.svg)
+![A wrong password](../../assets/paths/56-failure-counted.svg)
 
 1. `request`: **allowed**. Every check passes.
 2. `report`: **counted**. One failure is counted.
@@ -501,7 +539,7 @@ The guard says yes, then your own check says no.
 
 The source moves up a step.
 
-![Too many failures from one source](../../assets/paths/53-failure-escalates.svg)
+![Too many failures from one source](../../assets/paths/57-failure-escalates.svg)
 
 1. `request`: **allowed**. Every check passes.
 2. `report`: **a step up**. Its next request is told to wait.
@@ -510,7 +548,7 @@ The source moves up a step.
 
 The subject is protected. Its owner passes a challenge and carries on.
 
-![Too many failures on one subject](../../assets/paths/54-failure-protects.svg)
+![Too many failures on one subject](../../assets/paths/58-failure-protects.svg)
 
 1. `request`: **allowed**. Every check passes.
 2. `report`: **challenged**. From now on, everyone is challenged for it.

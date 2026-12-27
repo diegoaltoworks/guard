@@ -51,6 +51,7 @@ createServer(service).listen(8080);
 ```
 
 - **Give each app its own token, and only the calls it makes.** Here the downstream server can ask, and only the upstream server can redeem.
+- **Set `grants: 'always'` on open actions.** The upstream server can then tell that the guard allowed the request, whoever calls it. See [An open action in another service](../how-it-works.md#an-open-action-in-another-service).
 - **Run as many copies as you need.** They share the storage and the secrets, and a grant still works once. See [Run several copies](run-several-copies.md).
 - **Serve it over HTTPS,** or inside a network that encrypts traffic between services.
 - **Let only this service reach the storage.** In Kubernetes, use a `NetworkPolicy`.
@@ -100,7 +101,7 @@ For an open action that should carry on, list it in the app:
 remoteGuard({ url, headers, allowWhenDown: ['lookup'] });
 ```
 
-This applies to `request` only. Never list a sensitive action.
+This applies to `request` only. Never list a sensitive action, or one with `grants: 'always'`: without the service there is no grant, so `redeem` would refuse.
 
 `remoteGuard` doesn't repeat a call. The service may have received the first one, and a grant works once. If the reply to `redeem` is lost, the result is no, and the user is challenged again.
 

@@ -2,6 +2,7 @@
 import type { LadderStep } from '../../ports/storage.js';
 import { toMs } from '../../shared/duration.js';
 import { entriesOf, oneOf } from '../../shared/typed.js';
+import type { SignalFinding } from '../finding.js';
 import type {
   Allowance,
   BuiltInLimit,
@@ -37,6 +38,14 @@ export const buildAllowance = (value: Allowance | undefined, max: number, window
 /** The signals that have a ladder. */
 export const findLadderSignals = (strategy: Strategy): readonly Per[] =>
   entriesOf(strategy.escalation ?? {}).flatMap(([signal, ladder]) => (ladder ? [signal] : []));
+
+/** Whether only a passed challenge will do. Protection says nothing to an action with no way to challenge. */
+export const needsChallenge = (
+  { level, challenge }: Strategy,
+  findings: readonly SignalFinding[],
+): boolean =>
+  level === 'sensitive' ||
+  findings.some((f) => f.outcome === 'challenged' || (challenge !== undefined && f.isProtected));
 
 const isTimed = oneOf('wait', 'block', 'ban');
 export function parseStep(step: unknown): LadderStep {

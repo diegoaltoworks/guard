@@ -9,7 +9,7 @@ import type { Finding, Verdict } from './finding.js';
 import type { IssueQuota } from './issue-quota.js';
 import { describeChallenge } from './issuing.js';
 import { readId } from './keys.js';
-import type { Keys } from './keys.js';
+import type { Keys, Turn } from './keys.js';
 import type { Run } from './pipeline.js';
 import { requireChallenge } from './strategy/named-ports.js';
 import type { NamedPorts } from './strategy/named-ports.js';
@@ -18,11 +18,18 @@ import { buildChallengeSettings } from './strategy/settings.js';
 export interface AnswerFinding extends Finding {
   /**
    * right: there is a grant. wrong: it counts as a failure. exhausted: wrong, and it was the last try.
-   * unchecked: there was nothing to check it against, or the check failed, so it counts for nothing.
+   * unchecked: there was nothing to check it against, or the check failed, or a limit
+   * is full, so it counts for nothing.
    */
   readonly answer: 'right' | 'wrong' | 'exhausted' | 'unchecked';
   readonly result: Verdict['result'];
 }
+
+/** Counts the limits that the request left out. Answers with the refusal if one is full. */
+export type CountRest = (rest: {
+  readonly uncounted: Turn;
+  readonly member: string;
+}) => Promise<Verdict | undefined>;
 
 /** The answer as text. Plain JavaScript can send anything, and a code may arrive as a number. */
 function readAnswer(sent: unknown): string {
@@ -57,7 +64,11 @@ export function createAnswering({
   }
 
   return {
-    async tryAnswer({ call, strategy }: Run, sent: unknown): Promise<AnswerFinding> {
+    async tryAnswer(
+      { call, strategy }: Run,
+      sent: unknown,
+      countRest: CountRest,
+    ): Promise<AnswerFinding> {
       const { maxTries, validForMs } = buildChallengeSettings(strategy);
       const unchecked = { answer: 'unchecked', outcome: 'failed', result: denied } as const;
       const id = readId(sent);
@@ -88,7 +99,13 @@ export function createAnswering({
         return { ...unchecked, outcome: 'error', detail: 'verify_error', error, result };
       }
       // Nothing but true counts, whatever a port returns. And an answer counts only if the challenge was sent.
-      if (isRight === true && attempt.issued) return exchangeForGrant(call, id, validForMs);
+      if (isRight === true && attempt.issued) {
+        // Before the exchange, so a full limit leaves the challenge to be answered again.
+        const full = await countRest({ uncounted: keys.readUncounted(id), member: id });
+        if (!full) return exchangeForGrant(call, id, validForMs);
+        await endIfLast();
+        return { ...full, answer: 'unchecked' };
+      }
       await endIfLast();
       return attempt.last
         ? { answer: 'exhausted', outcome: 'failed', detail: 'answer_exhausted', result }

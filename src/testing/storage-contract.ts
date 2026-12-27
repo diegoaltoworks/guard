@@ -97,6 +97,17 @@ export function storageContract({
       assert.equal(await state(again(i, 'z')), 'limited');
     });
 
+    it('counting: a repeated member counts from when it was last seen', async () => {
+      const i = input({}, { max: 1, windowMs: 400, onHit: 'wait' });
+      assert.equal(await state(again(i, 'x')), 'ok');
+      await sleep(250);
+      assert.equal(await state(again(i, 'x')), 'ok');
+      await sleep(250);
+      const j = await a.judge(again(i, 'y'));
+      assert.equal(j.state, 'limited', 'x was seen again within the window');
+      assert.ok(j.retryMs > 0 && j.retryMs <= 150, 'and frees its place that much later');
+    });
+
     it('counting: wait says when the window frees up', async () => {
       const i = input({}, { windowMs: 200, onHit: 'wait' });
       await a.judge(i);
@@ -390,6 +401,21 @@ export function storageContract({
       await sleep(80);
       assert.equal(await a.redeemGrant({ key: `${k}g`, intentHash: 'A', maxAgeMs: 40 }), false);
       assert.equal(await a.redeemGrant({ key: `${k}g`, intentHash: 'A', maxAgeMs: 5_000 }), true);
+    });
+
+    it('grant: one made without a challenge works in the same way', async () => {
+      const k = newKey();
+      const grant = { key: `${k}g`, intentHash: 'A' };
+      await a.createGrant({ ...grant, ttlMs: 5_000 });
+      const age = await a.grantAge(grant);
+      assert.ok(age !== null && age >= 0 && age < 5_000);
+      assert.equal(await a.redeemGrant({ ...grant, intentHash: 'B', maxAgeMs: 5_000 }), false);
+      const out = await many(20, (s) => s.redeemGrant({ ...grant, maxAgeMs: 5_000 }));
+      assert.equal(out.filter(Boolean).length, 1);
+      await a.createGrant({ ...grant, ttlMs: 60 });
+      await sleep(100);
+      assert.equal(await a.grantAge(grant), null);
+      assert.equal(await a.redeemGrant({ ...grant, maxAgeMs: 5_000 }), false);
     });
 
     it('challenge: expires', async () => {

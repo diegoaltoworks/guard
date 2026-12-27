@@ -23,6 +23,8 @@ const guard = createGuard({
       limits: [
         // One source, many accounts
         { per: 'ip', count: 'distinct', max: 30, window: '1h', onHit: 'escalate' },
+        // One source, many wrong passwords: a wait that grows
+        { per: 'ip', count: 'failures', max: 10, window: '15m', onHit: 'escalate' },
         // Many sources, one account: ask for a code
         {
           per: 'subject',

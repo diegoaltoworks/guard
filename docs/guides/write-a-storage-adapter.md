@@ -71,7 +71,7 @@ Run it with `node --test`, against a real store of the kind you deploy. `open` i
 ## Rules to keep
 
 - **Throw when something fails.** Never return a guess. The guard decides what a failure means.
-- **Set a timeout.** The guard has none of its own, so a store that hangs makes every call hang.
+- **Set a timeout.** Without one, a store that hangs makes every call hang, unless the guard has a `timeoutMs`.
 - **Use one clock.** Prefer the store's. If you use the server's, keep all servers in sync.
 - **Confirm a write only when it is safe.** One that a failover can lose can bring back a used grant.
 

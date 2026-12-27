@@ -68,6 +68,7 @@ export const calls = {
         'sensitive, or asked above',
         [
           ['no', 'No: open, nothing asked', 'allowed'],
+          ['grant', 'No, and grants: always', 'allowed', 'grant_issued'],
           ['held', 'No: already has a grant', 'allowed', 'grant_active'],
         ],
       ],
@@ -139,6 +140,7 @@ export const calls = {
         'your provider says. Uses one try',
         [
           ['ok', 'Right: swapped for a grant', 'allowed', 'answer_correct'],
+          ['full', 'Right, but a shared limit is full', 'wait', 'window_full'],
           ['wrong', 'Wrong, tries left', 'challenge', 'answer_wrong'],
           ['last', 'Wrong, last try: a strike', 'stop', 'answer_exhausted'],
           ['broken', 'Your provider is down', 'challenge', 'verify_error'],
@@ -180,8 +182,8 @@ export const calls = {
       [
         'need',
         'Grant needed?',
-        'sensitive, or challenged',
-        [['no', 'No', 'allowed', 'grant_not_needed']],
+        'sensitive, challenged, or always',
+        [['no', 'No, and none was sent', 'allowed', 'grant_not_needed']],
       ],
       [
         'grant',
@@ -218,11 +220,6 @@ export const calls = {
 const sent = ['request', 'issue.ok', 'A challenge is issued: a code is sent.'];
 const right = ['respond', 'right.ok', 'The answer is right. The challenge becomes a grant.'];
 const used = ['redeem', 'grant.yes', 'The grant is wiped, and the action runs once.'];
-const cleared = [
-  'redeem',
-  'need.no',
-  'The right answer cleared this source, so nothing is owed. The action runs.',
-];
 const free = ['redeem', 'need.no', 'Nothing to redeem. The action runs.'];
 
 /** [id, title, what it shows, calls: [call, exit, note, { via, shadow }?]] */
@@ -379,7 +376,21 @@ export const groups = [
             { via: ['limit.stepChallenge'] },
           ],
           right,
-          cleared,
+          used,
+        ],
+      ],
+      [
+        'shared-full',
+        'A shared limit is full by the time they answer',
+        'A challenged source counts towards shared limits only once it passes.',
+        [
+          [
+            'request',
+            'issue.ok',
+            'One strike, and a challenge is issued. Shared limits are left alone.',
+            { via: ['limit.stepChallenge'] },
+          ],
+          ['respond', 'right.full', 'The same answer works once there is room.'],
         ],
       ],
       [
@@ -439,7 +450,7 @@ export const groups = [
             { via: ['told.challenged'] },
           ],
           right,
-          cleared,
+          used,
         ],
       ],
     ],
@@ -585,6 +596,37 @@ export const groups = [
         'The same grant twice',
         'A double click, or two servers at once.',
         [sent, right, used, ['redeem', 'grant.used', 'The action does not run again.']],
+      ],
+      [
+        'open-used-twice',
+        'The same grant twice, on an open action',
+        'A grant that is sent has to be good, even where none is needed.',
+        [
+          [
+            'request',
+            'issue.ok',
+            'One strike, and a challenge is issued.',
+            { via: ['limit.stepChallenge'] },
+          ],
+          right,
+          used,
+          ['redeem', 'grant.used', 'The action does not run again.'],
+        ],
+      ],
+      [
+        'grant-each-time',
+        'A grant for every allowed request',
+        'grants: always, for an open action that another service performs.',
+        [['request', 'need.grant', 'Every check passes, and it comes with a grant.'], used],
+      ],
+      [
+        'grant-left-out',
+        'No grant, where one is always given',
+        'With grants: always, redeem never takes the word of whoever calls it.',
+        [
+          ['request', 'need.grant', 'Every check passes, and it comes with a grant.'],
+          ['redeem', 'grant.none', 'The grant was not passed on, so the action does not run.'],
+        ],
       ],
       [
         'details-changed',

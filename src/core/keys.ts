@@ -9,6 +9,13 @@ import { isFilled, buildSubject } from './call.js';
 import type { Call } from './call.js';
 import type { Per, Strategy } from './types.js';
 
+/** What a grant stands for: a passed challenge, or only an allowed request. One can't pass for the other. */
+export type Proof = 'passed' | 'allowed';
+
+/** When a signal is judged: 0 is the caller's own, and 3 is what everyone shares. 4 is after them all. */
+export type Turn = 0 | 1 | 2 | 3 | 4;
+const TURNS: readonly Turn[] = [0, 1, 2, 3, 4];
+
 export interface SignalKey {
   readonly signal: Per;
   readonly value: string;
@@ -36,6 +43,13 @@ export function createKeys({
   const counted = (kind: string, value: string, suffix: string, root = prefix) =>
     `${root}:{${hash('signal', kind, value)}}:${suffix}`;
 
+  /** Still a UUID, because a challenge port may keep it in a column for one. */
+  const markId = (random: string, uncounted: Turn) => {
+    const start = random.slice(0, 24);
+    const mark = Buffer.from(hash('uncounted', start, String(uncounted)), 'base64url');
+    return start + mark.toString('hex').slice(0, 12);
+  };
+
   return {
     /** Observing keeps its own state, so it can never affect a strategy that enforces. */
     signal: ({ signal, value, suffix, strategy }: SignalKey) =>
@@ -44,6 +58,13 @@ export function createKeys({
     /** Where the challenges sent for one subject are counted: all of them, or those one source asked for. */
     issues: ({ intent }: Call, source: readonly string[], suffix: string) =>
       counted('issues', JSON.stringify([intent.resource, intent.subject, ...source]), suffix),
+
+    /**
+     * An id that also says from which turn on nothing has been counted. Whoever doesn't know the
+     * secret can't tell, so it gives away nothing about why there is a challenge.
+     */
+    challengeId: markId,
+    readUncounted: (id: string): Turn => TURNS.find((turn) => markId(id, turn) === id) ?? 4,
 
     challenge: (id: string) => `${prefix}:{${hash('challenge', id)}}:challenge`,
 
@@ -59,8 +80,14 @@ export function createKeys({
     subject: (call: Call) => hash('subject', buildSubject(call)),
 
     /** What a challenge is for. Change anything here, and its answer and its grant are useless. */
-    intent: ({ intent: { resource, subject, action, metadata } }: Call) =>
-      hash('intent', resource, subject, action, toCanonical(metadata ?? {})),
+    intent: ({ intent: { resource, subject, action, metadata } }: Call, proof: Proof = 'passed') =>
+      hash(
+        proof === 'passed' ? 'intent' : 'intent allowed',
+        resource,
+        subject,
+        action,
+        toCanonical(metadata ?? {}),
+      ),
   };
 }
 export type Keys = ReturnType<typeof createKeys>;

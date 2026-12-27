@@ -4,6 +4,7 @@ import type { Verdict } from '../finding.js';
 import type { Grants } from '../grants.js';
 import type { Judge } from '../judging.js';
 import type { Pipeline, Run } from '../pipeline.js';
+import { needsChallenge } from '../strategy/settings.js';
 import type { Guard } from '../types.js';
 
 interface Parts {
@@ -24,16 +25,16 @@ export function createRedeem({ handle, judge, grants }: Parts): Guard['redeem'] 
     const stop = findWorst(findings);
     if (stop) return stop;
 
-    const demanded = findings.some((f) => f.outcome === 'challenged' || f.isProtected);
-    if (isOpen && !demanded) {
-      // Nothing asks for a grant, but don't leave one behind.
-      await grants.use(call, strategy, held);
+    const mustPass = needsChallenge(strategy, findings);
+    // One that was sent has to be good, even where none was needed.
+    const isSent = held !== undefined && held !== null;
+    if (!mustPass && strategy.grants !== 'always' && !isSent)
       return { outcome: 'allowed', detail: 'grant_not_needed', result: allowed };
-    }
+    const accept = mustPass ? (['passed'] as const) : (['allowed', 'passed'] as const);
     return gate({
       step: 'grant',
       check: async (): Promise<Verdict> =>
-        (await grants.use(call, strategy, held))
+        (await grants.use(call, strategy, { held, accept }))
           ? { outcome: 'allowed', detail: 'grant_redeemed', result: allowed }
           : { outcome: 'failed', detail: 'no_grant', result: denied },
     });

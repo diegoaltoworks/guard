@@ -142,9 +142,9 @@ function countFailure(
 function countRequest(row: OpenRow, input: JudgeInput, { say, strike }: Ladder): Judgement {
   for (const window of input.windows) {
     const marks = findMarks(row, window);
-    if (marks.some(([member]) => member === window.member)) continue;
-    if (marks.length < window.max) {
-      keepMarks(row, window, [...marks, [window.member, row.now]]);
+    const others = marks.filter(([member]) => member !== window.member);
+    if (others.length < marks.length || marks.length < window.max) {
+      keepMarks(row, window, [...others, [window.member, row.now]]);
       continue;
     }
     if (window.onHit === 'protect') {

@@ -75,6 +75,10 @@ export function createRowStorage(
         grants.set(grantKey, { intent: challenge.intent, at: now, until: now + grantMs });
         return true;
       }),
+    createGrant: ({ key, intentHash, ttlMs }) =>
+      on(key, ({ grants, now }) =>
+        grants.set(key, { intent: intentHash, at: now, until: now + ttlMs }),
+      ),
     grantAge: ({ key, intentHash }) =>
       on(key, ({ grants, now }) => {
         const grant = grants.get(key);

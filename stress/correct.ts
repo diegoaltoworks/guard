@@ -131,6 +131,51 @@ export function staysCorrect(
       assert.equal((await send(times(400, () => someone.redeem(grant)))).allowed, 1);
     });
 
+    it('redeems the grant of an open request once, and never goes without', async () => {
+      const visit = (subject: string) => ({ action: 'visit', subject, signals: { ip: subject } });
+      const subjects = times(100, () => randomUUID());
+      const asked = await send(subjects.map((s) => ({ do: 'request', ...visit(s) })));
+      assert.equal(asked.allowed, 100);
+      const { results } = await send(
+        times(400, (i) => ({
+          do: 'redeem',
+          ...visit(subjects[i % 100]!),
+          grant: asked.results[i % 100]?.grant,
+        })),
+      );
+      for (const n of subjects.keys())
+        assert.equal(results.filter((r, i) => i % 100 === n && r.allowed).length, 1);
+      const without = await send(subjects.map((s) => ({ do: 'redeem', ...visit(s) })));
+      assert.equal(without.allowed, 0);
+    });
+
+    it('counts a challenged source towards a shared limit only when it passes, and never past it', async () => {
+      const ip = randomUUID();
+      const ask = (signals: { ip: string }, subject: string = randomUUID()): Call => ({
+        do: 'request',
+        action: 'capped',
+        subject,
+        signals,
+      });
+      assert.equal((await send([ask({ ip })])).allowed, 1);
+      const subjects = times(200, () => randomUUID());
+      const asked = await send(subjects.map((s) => ask({ ip }, s)));
+      assert.equal(asked.allowed, 0);
+      // One place went to the first request. None went to the 200 that were challenged.
+      const others = await send(times(9, () => ask({ ip: randomUUID() })));
+      assert.equal(others.allowed, 9);
+      const answered = await send(
+        subjects.map((subject, i) => ({
+          do: 'respond',
+          action: 'capped',
+          subject,
+          signals: { ip },
+          challenge: { id: asked.results[i]?.challenge?.id ?? '', answer: RIGHT },
+        })),
+      );
+      assert.equal(answered.allowed, 10);
+    });
+
     it('runs every action once when each step lands on any replica', async () => {
       const people = times(300, () => person());
       const ids = (await send(people.map((p) => p.request()))).results.map((r) => r.challenge?.id);

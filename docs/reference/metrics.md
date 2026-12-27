@@ -61,7 +61,7 @@ For your own metrics adapter, `METRICS` lists every name, unit and label, so you
 | Outcome      | Details                                                                                                              | Meaning                              |
 | ------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | `allowed`    | `answer_correct`, `grant_redeemed`, `grant_not_needed`, `mode_off`, `mode_observe`                                   | Let through                          |
-| `passed`     | `grant_active`, `protected`                                                                                          | One gate cleared. Steps only         |
+| `passed`     | `grant_active`, `grant_issued`, `protected`                                                                          | One gate cleared. Steps only         |
 | `done`       | `failure_recorded`, `protect_started`                                                                                | A ban, block or failure was recorded |
 | `challenged` | `challenge_started`, `challenge_active`, `challenge_issued`, `challenge_pending`, `decoy_issued`                     | Must pass a challenge                |
 | `limited`    | `window_full`, `external_limit`, `wait_started`, `wait_active`, `issue_limit`                                        | Slowed                               |
@@ -69,9 +69,11 @@ For your own metrics adapter, `METRICS` lists every name, unit and label, so you
 | `banned`     | `ban_started`, `ban_active`, `burst`                                                                                 | Stopped until unbanned               |
 | `failed`     | `answer_wrong`, `answer_exhausted`, `answer_missing`, `intent_changed`, `no_recipient`, `no_grant`, `signal_missing` | Did not verify                       |
 | `skipped`    | `no_grant`                                                                                                           | Did not apply. Steps only            |
-| `error`      | `storage_error`, `issue_error`, `verify_error`, `strategy_error`                                                     | Something you depend on broke        |
+| `error`      | `storage_error`, `timeout`, `issue_error`, `verify_error`, `strategy_error`                                          | Something you depend on broke        |
 
 `storage_error` covers your storage, your limiter and `isBanned`. With `onStorageError: 'allowed'`, the outcome is `error` and the status is `allowed`: those calls were let through unchecked.
+
+`timeout` means the guard's own `timeoutMs` ran out. Gates that were still at work can report after the final event. If it ran out while the rules were loading, the detail is `strategy_error`.
 
 Discreet challenges are issued in the background, so a failure there appears only on the `issue` step.
 
@@ -88,7 +90,7 @@ When `mode` is `observe`, `outcome` is what would have happened and `status` is 
 - `issue_limit` with no `signal`: the codes for a subject are used up, by many sources at once
 - `decoy_issued` rising: callers with wrong details are being challenged
 - `challenge_issued` rising while `answer_correct` does not: challenges are going unanswered
-- `redeem` failing with `no_grant`: a repeat, or a service called without a challenge
+- `redeem` failing with `no_grant`: a repeat, or a service called without a grant
 - `signal_missing` above zero: these callers are refused. A server that forgot a signal, or a misspelt `per` in a flag
 - `allowed` far above normal for one action: more use than expected, with every source within its limits
 

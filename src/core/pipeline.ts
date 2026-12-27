@@ -6,7 +6,9 @@ import { allowed, denied } from './finding.js';
 import type { Verdict } from './finding.js';
 import { buildLabels, runGates } from './report.js';
 import type { Emit, Gate } from './report.js';
-import type { StrategyLoader } from './strategy/load.js';
+import type { Loaded, StrategyLoader } from './strategy/load.js';
+import { startTimeLimit } from '../shared/time-limit.js';
+import type { TimeLimit } from '../shared/time-limit.js';
 import type { Result, Strategy } from './types.js';
 
 /** One call in progress, with the rules that apply to it. */
@@ -25,8 +27,12 @@ export interface Handling {
 }
 export type Pipeline = (handling: Handling) => Promise<Result>;
 
-export function createPipeline(strategies: StrategyLoader, emit: Emit): Pipeline {
-  return async ({ kind, call, whenDown, body }) => {
+export function createPipeline(
+  strategies: StrategyLoader,
+  emit: Emit,
+  timeoutMs: number | undefined,
+): Pipeline {
+  async function handle({ kind, call, whenDown, body }: Handling, time: TimeLimit) {
     checkIntent(call.intent);
     const { action } = call.intent;
     if (!strategies.mayHave(action)) throw new Error(`No strategy for action "${action}"`);
@@ -34,7 +40,9 @@ export function createPipeline(strategies: StrategyLoader, emit: Emit): Pipeline
 
     const isReport = kind === 'report_failure';
     const from = { intent: call.intent, signals: call.signals };
-    const { strategy, shut, error } = await strategies.load({ from, closedEnds: !isReport });
+    const { strategy, shut, error } = await time
+      .within(strategies.load({ from, closedEnds: !isReport }))
+      .catch((error: unknown): Loaded => ({ error }));
     const mode = shut ?? strategy?.mode ?? 'enforce';
     const labels = { call, kind, mode };
     const failure = { outcome: 'error', detail: 'strategy_error', error } as const;
@@ -48,6 +56,7 @@ export function createPipeline(strategies: StrategyLoader, emit: Emit): Pipeline
     return runGates(emit, {
       ...labels,
       whenDown: answerWhenDown(),
+      time,
       body: async (gate): Promise<Verdict> => {
         if (mode === 'off') return { outcome: 'allowed', detail: 'mode_off', result: allowed };
         if (mode === 'closed' && !isReport)
@@ -62,6 +71,15 @@ export function createPipeline(strategies: StrategyLoader, emit: Emit): Pipeline
         return mode === 'observe' ? { ...verdict, result: allowed } : verdict;
       },
     });
+  }
+
+  return async (handling) => {
+    const time = startTimeLimit(timeoutMs);
+    try {
+      return await handle(handling, time);
+    } finally {
+      time.end();
+    }
   };
 }
 

@@ -88,20 +88,18 @@ for k = 9, #KEYS do
         result = strike()
       end
     end
-  elseif not redis.call('ZSCORE', key, member) then
-    if redis.call('ZCARD', key) < max then
-      redis.call('ZADD', key, now, member)
-      redis.call('PEXPIRE', key, window)
-    elseif onHit == 'protect' then
-      redis.call('SET', KEYS[3], 1, 'PX', protect)
-    elseif onHit == 'wait' then
-      local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
-      return say('limited', 0, tonumber(oldest[2]) + window - now, 0)
-    else
-      -- Free one slot, so whoever waits as told gets another go.
-      redis.call('ZREMRANGEBYRANK', key, 0, 0)
-      return strike()
-    end
+  elseif redis.call('ZSCORE', key, member) or redis.call('ZCARD', key) < max then
+    redis.call('ZADD', key, now, member)
+    redis.call('PEXPIRE', key, window)
+  elseif onHit == 'protect' then
+    redis.call('SET', KEYS[3], 1, 'PX', protect)
+  elseif onHit == 'wait' then
+    local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+    return say('limited', 0, tonumber(oldest[2]) + window - now, 0)
+  else
+    -- Free one slot, so whoever waits as told gets another go.
+    redis.call('ZREMRANGEBYRANK', key, 0, 0)
+    return strike()
   end
 end
 return result or say('ok', 0, 0, 0)
@@ -136,6 +134,12 @@ if not intent then return 0 end
 redis.call('DEL', KEYS[1], KEYS[2])
 redis.call('HSET', KEYS[2], 'intent', intent, 'at', string.format('%.0f', now))
 redis.call('PEXPIRE', KEYS[2], ARGV[1])
+return 1`;
+
+// ARGV: intent, ttl
+export const GRANT = `${NOW}
+redis.call('HSET', KEYS[1], 'intent', ARGV[1], 'at', string.format('%.0f', now))
+redis.call('PEXPIRE', KEYS[1], ARGV[2])
 return 1`;
 
 export const AGE = `${NOW}

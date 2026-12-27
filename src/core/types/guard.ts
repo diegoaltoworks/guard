@@ -31,6 +31,12 @@ interface Settings {
   /** Keeps background sends alive on serverless platforms, e.g. `waitUntil`. */
   readonly background?: (what: { readonly work: Promise<void> }) => void;
   readonly prefix?: string;
+  /**
+   * How long one call may take in all: rules, storage, limiters and issuing. After that it answers
+   * as if storage were down, and `ban` and the like reject. Default: no limit.
+   * Work that has started is not undone, so a code can still be sent. `act` in `run` is not included.
+   */
+  readonly timeoutMs?: number | undefined;
 }
 
 export interface GuardOptions<A extends ActionName = ActionName> extends Settings {
@@ -50,7 +56,9 @@ export interface Guard<A extends ActionName = ActionName> {
   respond(args: RespondArgs<A>): Promise<Result>;
   /**
    * Use up the grant that `respond` gave, just before acting. When a grant is needed, exactly one call gets
-   * `allowed`; after that the caller must be challenged again. When none is needed, it says so. Issues nothing and counts nothing.
+   * `allowed`; after that the caller must be challenged again. A grant that is sent must be good, needed or not.
+   * With none, it says whether one was needed: only `grants: 'always'` proves that an open action was requested.
+   * Issues nothing and counts nothing.
    */
   redeem(args: RedeemArgs<A>): Promise<Result>;
   /**
