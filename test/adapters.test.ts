@@ -8,9 +8,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 import { memoryStorage } from '../src/adapters/memory.js';
+import { mysqlStorage } from '../src/adapters/mysql.js';
 import { postgresStorage } from '../src/adapters/postgres.js';
 import { fromIoredis, redisStorage } from '../src/adapters/redis.js';
 import { sqliteStorage } from '../src/adapters/sqlite.js';
+import { buildEmptyRow } from '../src/adapters/shared/rows/state.js';
 import { byVersion, storageFrom } from '../src/adapters/storage.js';
 import type { VersionedRow } from '../src/adapters/storage.js';
 import { storageContract } from '../src/testing/storage-contract.js';
@@ -45,6 +47,29 @@ if (sqlite) {
       );
       return sqliteStorage({ db });
     },
+  });
+
+  describe('sqlite', () => {
+    it('looks without waiting for whoever is writing, and still waits its turn to write', async () => {
+      const open = () => {
+        const db = new sqlite.DatabaseSync(join(dir, 'look.db'));
+        db.exec(
+          'PRAGMA busy_timeout = 0; PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS guard_state (id TEXT PRIMARY KEY, state TEXT NOT NULL, expires_at INTEGER)',
+        );
+        return db;
+      };
+      const [mine, other] = [open(), open()];
+      const storage = sqliteStorage({ db: mine });
+      const challenge = { key: 'g:{a}:challenge', intentHash: 'x', ttlMs: 60_000 };
+      await storage.createChallenge(challenge);
+      other.exec('BEGIN IMMEDIATE');
+      assert.equal(await storage.challengeIntent(challenge), 'x');
+      await assert.rejects(storage.put({ key: 'g:{a}:ban' }), /locked/);
+      other.exec('ROLLBACK');
+      await storage.put({ key: 'g:{a}:ban' });
+      mine.close();
+      other.close();
+    });
   });
 }
 
@@ -136,6 +161,59 @@ describe('postgres', () => {
       },
     };
     assert.throws(() => postgresStorage({ pool, table: 'x; DROP TABLE users' }), /table name/);
+  });
+});
+
+describe('mysql', () => {
+  const now = Date.now();
+  /** Answers as a server with this row, and notes what it was asked. */
+  function server({ state, autocommit = 1 }: { state?: string; autocommit?: 0 | 1 }) {
+    const asked: string[] = [];
+    const ended: string[] = [];
+    const connection = {
+      query: async ({ sql }: { sql: string }): Promise<[unknown, unknown]> => {
+        asked.push(sql);
+        const row = state === undefined ? [] : [{ state }];
+        if (sql.includes('@@autocommit')) return [[{ state, at: now, autocommit }], []];
+        if (sql.includes('FOR UPDATE')) return [row, []];
+        return [[{ at: now }], []];
+      },
+      release: () => void ended.push('release'),
+      destroy: () => void ended.push('destroy'),
+    };
+    return {
+      asked,
+      ended,
+      storage: mysqlStorage({ pool: { getConnection: async () => connection } }),
+    };
+  }
+  const look = { key: 'g:{a}:challenge' };
+  const locks = (asked: readonly string[]) => asked.some((sql) => sql.includes('FOR UPDATE'));
+
+  it('takes no lock, and one query, to look', async () => {
+    const { asked, ended, storage } = server({});
+    assert.equal(await storage.challengeIntent(look), null);
+    assert.equal(asked.length, 1);
+    assert.equal(locks(asked), false);
+    assert.deepEqual(ended, ['release']);
+  });
+
+  it('locks the row, and reads it again, to change it', async () => {
+    const { asked, storage } = server({ state: JSON.stringify(buildEmptyRow()) });
+    await storage.put({ key: 'g:{a}:ban' });
+    assert.ok(locks(asked));
+    assert.ok(
+      asked.findIndex((q) => q.startsWith('UPDATE')) >
+        asked.findIndex((q) => q.includes('FOR UPDATE')),
+    );
+    assert.equal(asked.at(-1), 'COMMIT');
+  });
+
+  it('locks even to look when autocommit is off, because a plain read may then be old', async () => {
+    const { asked, storage } = server({ autocommit: 0 });
+    await storage.challengeIntent(look);
+    assert.ok(locks(asked));
+    assert.equal(asked.at(-1), 'COMMIT');
   });
 });
 

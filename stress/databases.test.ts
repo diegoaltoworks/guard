@@ -4,10 +4,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import pg from 'pg';
+import { holdRow } from './hold-row.js';
 import { storageContract } from '../src/testing/storage-contract.js';
 import { staysCorrect } from './correct.js';
-import { databases, openStore, prepare } from './databases.js';
+import { databases, kinds, openStore, prepare, readStressOnly } from './databases.js';
 import type { Target } from './databases.js';
 import { person, startFleet } from './fleet.js';
 import { until } from './redis.js';
@@ -16,11 +16,7 @@ import { startWire } from './wire.js';
 
 const PROMPT_MS = 5_000;
 const stop = async () => undefined;
-const kinds = ['sqlite', 'postgres', 'mysql', 'mongodb', 'dynamodb'] as const;
-const only = process.env.STRESS_ONLY;
-// Otherwise a wrong name would look like a pass.
-if (only && !kinds.some((kind) => kind === only))
-  throw new Error(`STRESS_ONLY is one of ${kinds.join(', ')}`);
+const only = readStressOnly(kinds);
 
 for (const kind of kinds.filter((k) => !only || k === only)) {
   if (kind === 'sqlite') {
@@ -41,21 +37,14 @@ for (const kind of kinds.filter((k) => !only || k === only)) {
   storageContract({ name: target.kind, open: () => stores[next++]!.storage });
   staysCorrect(target.kind, async () => ({ target, stop }));
 
-  if (kind === 'postgres') {
+  if (kind === 'postgres' || kind === 'mysql') {
     it('looks at a row without waiting for whoever is changing it', async () => {
       const [{ storage }] = stores as [(typeof stores)[number]];
       const id = `look-${Date.now()}`;
       const key = (name: string) => `test:{${id}}:${name}`;
       await storage.put({ key: key('ban') });
-      const other = new pg.Client({ connectionString: target.url });
-      await other.connect();
+      const letGo = await holdRow({ kind, url: target.url, id });
       try {
-        await other.query('BEGIN');
-        assert.equal(
-          (await other.query('SELECT id FROM guard_state WHERE id = $1 FOR UPDATE', [id])).rows
-            .length,
-          1,
-        );
         const keys = {
           ban: key('ban'),
           block: key('block'),
@@ -81,7 +70,7 @@ for (const kind of kinds.filter((k) => !only || k === only)) {
         assert.equal(state, 'ban');
         assert.ok(performance.now() - started < PROMPT_MS);
       } finally {
-        await other.end();
+        await letGo();
       }
     });
   }

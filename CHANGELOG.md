@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.5
+
+There is no 0.1.4. What is kept in storage has not changed, so this is safe to run beside 0.1.3.
+
+**Before you upgrade on MySQL:** if a proxy sends plain reads to a copy, turn that off for the guard. Its first read of a record is now a plain one, and it must reach the primary.
+
+- **MySQL:** a check that changes nothing no longer locks its record, and takes one query. Callers who share a signal, such as `client`, no longer wait for each other because of it
+- **SQLite:** a check that changes nothing no longer waits for a turn to write
+- **Docs:** [Storage](docs/reference/storage.md#other-databases) says, for each store, what a check that changes nothing costs
+
 ## 0.1.3
 
 **Before you upgrade:** update every copy before you set `grants` in a flag, because older ones refuse a strategy with a field they don't know. If you wrote an adapter that implements the storage port itself, add `createGrant`, and run `storageContract` again. One made with `storageFrom` needs no change.

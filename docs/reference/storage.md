@@ -28,7 +28,17 @@ A Redis Cluster works too: pass an ioredis `Cluster` to `fromIoredis`.
 
 ## Other databases
 
-Each keeps one record for each thing it counts, and changes it in one atomic step. They write on nearly every request, and calls that change the same record wait for each other. A limit per `action` is one record for everyone, so it is the first to get busy. A signal that nothing counts is only read, so it holds nobody up.
+Each keeps one record for each thing it counts, and changes it in one atomic step. They write on nearly every request, and calls that change the same record wait for each other. A limit per `action` is one record for everyone, so it is the first to get busy.
+
+A signal that nothing counts is only read. What that costs depends on the store:
+
+| Store             | A read that changes nothing                                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Postgres, MySQL   | One plain query. It takes no lock, and waits for none                                                                             |
+| SQLite            | It never waits for a turn to write, but in the default journal mode it can wait for a commit. Turn on `WAL` to avoid that         |
+| MongoDB, DynamoDB | One read, with no write. Calls in one process about the same record take turns in batches, so it can wait for the batch before it |
+
+In all of them, a change to the same record still waits its turn.
 
 **You create the table, once, in your own migration.** The guard never creates or alters one, so its database user only needs to read, insert and update rows. MongoDB makes the collection by itself, and needs only the index. All of them take a different name as `table`, except MongoDB, where you pass the collection.
 
@@ -60,6 +70,8 @@ const storage = mysqlStorage({
   timeoutMs: 1000,
 });
 ```
+
+Leave `autocommit` on, as it is by default. With it off, the guard still answers correctly, but it locks a record even to read it.
 
 ### MongoDB
 
@@ -107,7 +119,7 @@ It works on the main thread, so a wait for another process holds up everything e
 
 ### For all of them
 
-- **Connect to the primary**, never to a copy that may be behind. If something in between shares out reads, turn that off for the guard.
+- **Connect to the primary**, never to a copy that may be behind. If something in between shares out reads, such as a proxy that splits them from writes, turn that off for the guard.
 - **Allow several connections for each call:** one for each signal you pass. See [Run several copies](../guides/run-several-copies.md#size-the-connections).
 
 - **Set timeouts**, as above, and [`timeoutMs`](../guides/run-several-copies.md#set-timeouts-from-the-inside-out) for the call as a whole.

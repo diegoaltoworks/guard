@@ -35,15 +35,18 @@ export function sqliteStorage({
   );
   return storageFrom({
     update: async ({ id, change }) => {
+      const from = () => {
+        const row = read.get(id);
+        return change({ text: isRecord(row) ? String(row['state']) : undefined, now: Date.now() });
+      };
+      // Most rows are only looked at. A look must not wait for a turn to write.
+      const seen = from();
+      if (seen.text === undefined) return seen.result;
       // Lets one writer in at a time, across every process with the file open. Nothing here awaits, so nothing in this one can come between.
       db.exec('BEGIN IMMEDIATE');
       let done = false;
       try {
-        const row = read.get(id);
-        const { result, text, expiresAt } = change({
-          text: isRecord(row) ? String(row['state']) : undefined,
-          now: Date.now(),
-        });
+        const { result, text, expiresAt } = from();
         if (text !== undefined) write.run(id, text, expiresAt);
         db.exec('COMMIT');
         done = true;

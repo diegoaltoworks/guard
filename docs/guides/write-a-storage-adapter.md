@@ -34,6 +34,7 @@ const storage = storageFrom({
 - If `change` gives back no `text`, nothing changed, so there is nothing to write.
 - `expiresAt` is when you may delete the record, in milliseconds. It is null if the record holds a ban with no end.
 - `change` has no side effects, so you may run it again.
+- **You may look before you lock.** Read the record plainly and call `change`. If it gives back no `text`, return its `result`. Otherwise lock, read again and call `change` again. The plain read must see everything already committed.
 - **The lock must also hold for a record that doesn't exist yet.** In SQL, `SELECT ... FOR UPDATE` doesn't do that. The [Postgres adapter](../../src/adapters/postgres.ts) shows a way.
 
 ## Refuse to overwrite
