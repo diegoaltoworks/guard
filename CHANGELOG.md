@@ -8,6 +8,7 @@ There is no 0.1.4. What is kept in storage has not changed, so this is safe to r
 
 - **MySQL:** a check that changes nothing no longer locks its record, and takes one query. Callers who share a signal, such as `client`, no longer wait for each other because of it
 - **SQLite:** a check that changes nothing no longer waits for a turn to write
+- **`storageContract`:** a store that answers slowly no longer fails the tests of what expires, if what it answered was right
 - **Docs:** [Storage](docs/reference/storage.md#other-databases) says, for each store, what a check that changes nothing costs
 
 ## 0.1.3

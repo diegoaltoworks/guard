@@ -84,6 +84,35 @@ export function storageContract({
     const count = (js: readonly Judgement[], s: Judgement['state']) =>
       js.filter((j) => j.state === s).length;
 
+    /**
+     * For lifetimes short enough to wait for. Each is a number of `unit`s, with at least one to
+     * spare. If the store alone took longer than that, a failure says nothing, so it runs again with
+     * longer ones. Any other failure is real.
+     */
+    const timed = async (
+      test: (time: {
+        readonly unit: number;
+        readonly pass: (ms: number) => Promise<void>;
+      }) => Promise<void>,
+    ) => {
+      for (let unit = 50; ; unit *= 4) {
+        const started = performance.now();
+        let passed = 0;
+        try {
+          await test({
+            unit,
+            pass: async (ms) => {
+              passed += ms;
+              await sleep(ms);
+            },
+          });
+          return;
+        } catch (error) {
+          if (performance.now() - started - passed < unit || unit >= 800) throw error;
+        }
+      }
+    };
+
     it('counting: parallel calls never exceed max', async () => {
       const i = input({}, { max: 7, onHit: 'wait' });
       const out = await many(60, (s) => s.judge(again(i)));
@@ -97,47 +126,50 @@ export function storageContract({
       assert.equal(await state(again(i, 'z')), 'limited');
     });
 
-    it('counting: a repeated member counts from when it was last seen', async () => {
-      const i = input({}, { max: 1, windowMs: 400, onHit: 'wait' });
-      assert.equal(await state(again(i, 'x')), 'ok');
-      await sleep(250);
-      assert.equal(await state(again(i, 'x')), 'ok');
-      await sleep(250);
-      const j = await a.judge(again(i, 'y'));
-      assert.equal(j.state, 'limited', 'x was seen again within the window');
-      assert.ok(j.retryMs > 0 && j.retryMs <= 150, 'and frees its place that much later');
-    });
+    it('counting: a repeated member counts from when it was last seen', () =>
+      timed(async ({ unit, pass }) => {
+        const i = input({}, { max: 1, windowMs: 8 * unit, onHit: 'wait' });
+        assert.equal(await state(again(i, 'x')), 'ok');
+        await pass(5 * unit);
+        assert.equal(await state(again(i, 'x')), 'ok');
+        await pass(5 * unit);
+        const j = await a.judge(again(i, 'y'));
+        assert.equal(j.state, 'limited', 'x was seen again within the window');
+        assert.ok(j.retryMs > 0 && j.retryMs <= 3 * unit, 'and frees its place that much later');
+      }));
 
-    it('counting: wait says when the window frees up', async () => {
-      const i = input({}, { windowMs: 200, onHit: 'wait' });
-      await a.judge(i);
-      const j = await a.judge(again(i));
-      assert.ok(j.retryMs > 0 && j.retryMs <= 200);
-      await sleep(j.retryMs + 40);
-      assert.equal(await state(again(i)), 'ok');
-    });
-
-    it('ladder: climbs one step per strike and repeats the last', async () => {
-      const i = input({
-        ladder: [
-          { kind: 'wait', ms: 80 },
-          { kind: 'block', ms: 100 },
-        ],
-      });
-      assert.equal(await state(i), 'ok');
-      for (const [kind, ms] of [
-        ['wait', 80],
-        ['block', 100],
-        ['block', 100],
-      ] as const) {
+    it('counting: wait says when the window frees up', () =>
+      timed(async ({ unit, pass }) => {
+        const i = input({}, { windowMs: 4 * unit, onHit: 'wait' });
+        await a.judge(i);
         const j = await a.judge(again(i));
-        assert.deepEqual([j.state, j.started, j.retryMs], [kind, true, ms]);
-        const active = await a.judge(again(i));
-        assert.deepEqual([active.state, active.started], [kind, false]);
-        await sleep(ms + 40);
-        assert.equal(await state(again(i)), 'ok', 'waiting as told earns another go');
-      }
-    });
+        assert.ok(j.retryMs > 0 && j.retryMs <= 4 * unit);
+        await pass(j.retryMs + unit);
+        assert.equal(await state(again(i)), 'ok');
+      }));
+
+    it('ladder: climbs one step per strike and repeats the last', () =>
+      timed(async ({ unit, pass }) => {
+        const i = input({
+          ladder: [
+            { kind: 'wait', ms: 2 * unit },
+            { kind: 'block', ms: 3 * unit },
+          ],
+        });
+        assert.equal(await state(i), 'ok');
+        for (const [kind, ms] of [
+          ['wait', 2 * unit],
+          ['block', 3 * unit],
+          ['block', 3 * unit],
+        ] as const) {
+          const j = await a.judge(again(i));
+          assert.deepEqual([j.state, j.started, j.retryMs], [kind, true, ms]);
+          const active = await a.judge(again(i));
+          assert.deepEqual([active.state, active.started], [kind, false]);
+          await pass(ms + unit);
+          assert.equal(await state(again(i)), 'ok', 'waiting as told earns another go');
+        }
+      }));
 
     it('ladder: with no steps, nobody is ever penalised', async () => {
       const i = input({ ladder: [] }, { max: 1, onHit: 'escalate' });
@@ -257,20 +289,21 @@ export function storageContract({
       assert.equal(await state(i), 'wait');
     });
 
-    it('failure: acts on the failure that reaches max, then starts again', async () => {
-      const i = input({ mode: 'failure' }, { max: 3, onHit: 'protect', protectMs: 150 });
-      assert.deepEqual(
-        [await state(again(i)), await state(again(i)), await state(again(i))],
-        ['ok', 'ok', 'protect'],
-      );
-      const seen = await a.judge({ ...i, mode: 'request', windows: [] });
-      assert.deepEqual([seen.state, seen.protected], ['ok', true]);
-      assert.equal(await state(again(i)), 'ok');
-      await sleep(190);
-      assert.equal((await a.judge({ ...i, mode: 'request', windows: [] })).protected, false);
-      const e = input({ mode: 'failure', ladder: [{ kind: 'block', ms: 5_000 }] });
-      assert.equal(await state(e), 'block');
-    });
+    it('failure: acts on the failure that reaches max, then starts again', () =>
+      timed(async ({ unit, pass }) => {
+        const i = input({ mode: 'failure' }, { max: 3, onHit: 'protect', protectMs: 3 * unit });
+        assert.deepEqual(
+          [await state(again(i)), await state(again(i)), await state(again(i))],
+          ['ok', 'ok', 'protect'],
+        );
+        const seen = await a.judge({ ...i, mode: 'request', windows: [] });
+        assert.deepEqual([seen.state, seen.protected], ['ok', true]);
+        assert.equal(await state(again(i)), 'ok');
+        await pass(4 * unit);
+        assert.equal((await a.judge({ ...i, mode: 'request', windows: [] })).protected, false);
+        const e = input({ mode: 'failure', ladder: [{ kind: 'block', ms: 5_000 }] });
+        assert.equal(await state(e), 'block');
+      }));
 
     it('protect: does not refuse while counting requests', async () => {
       const i = input({}, { onHit: 'protect' });
@@ -279,25 +312,26 @@ export function storageContract({
       assert.deepEqual([j.state, j.protected], ['ok', true]);
     });
 
-    it('flags: put, expiry and remove', async () => {
-      const k = newKey();
-      await a.put({ key: `${k}forever` });
-      await a.put({ key: `${k}brief`, ttlMs: 80 });
-      assert.deepEqual(
-        [
-          await blocked(a, `${k}forever`),
-          await blocked(a, `${k}brief`),
-          await blocked(a, `${k}none`),
-        ],
-        [true, true, false],
-      );
-      await sleep(120);
-      await a.remove({ keys: [`${k}forever`, `${k}none`] });
-      assert.deepEqual(
-        [await blocked(a, `${k}forever`), await blocked(a, `${k}brief`)],
-        [false, false],
-      );
-    });
+    it('flags: put, expiry and remove', () =>
+      timed(async ({ unit, pass }) => {
+        const k = newKey();
+        await a.put({ key: `${k}forever` });
+        await a.put({ key: `${k}brief`, ttlMs: 2 * unit });
+        assert.deepEqual(
+          [
+            await blocked(a, `${k}forever`),
+            await blocked(a, `${k}brief`),
+            await blocked(a, `${k}none`),
+          ],
+          [true, true, false],
+        );
+        await pass(3 * unit);
+        await a.remove({ keys: [`${k}forever`, `${k}none`] });
+        assert.deepEqual(
+          [await blocked(a, `${k}forever`), await blocked(a, `${k}brief`)],
+          [false, false],
+        );
+      }));
 
     it('uncount: gives the place back, and only that one', async () => {
       const i = input({}, { onHit: 'wait', member: 'me' });
@@ -336,37 +370,47 @@ export function storageContract({
       );
     });
 
-    it('challenge: knows whether it was issued, and marking it changes nothing else', async () => {
-      const k = newKey();
-      const attempt = () => a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 3 });
-      await a.markIssued({ key: `${k}c` });
-      assert.equal(await a.challengeIntent({ key: `${k}c` }), null, 'marking never creates one');
-      await a.createChallenge({ key: `${k}c`, intentHash: 'A', ttlMs: 150 });
-      assert.deepEqual(await attempt(), { state: 'ok', last: false, issued: false });
-      await a.markIssued({ key: `${k}c` });
-      assert.deepEqual(await attempt(), { state: 'ok', last: false, issued: true });
-      assert.deepEqual(await attempt(), { state: 'ok', last: true, issued: true });
-      await sleep(190);
-      assert.deepEqual(await attempt(), { state: 'missing' }, 'it still expires on time');
-    });
+    it('challenge: knows whether it was issued, and marking it changes nothing else', () =>
+      timed(async ({ unit, pass }) => {
+        const k = newKey();
+        const attempt = () => a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 3 });
+        await a.markIssued({ key: `${k}c` });
+        assert.equal(await a.challengeIntent({ key: `${k}c` }), null, 'marking never creates one');
+        await a.createChallenge({ key: `${k}c`, intentHash: 'A', ttlMs: 3 * unit });
+        assert.deepEqual(await attempt(), { state: 'ok', last: false, issued: false });
+        await a.markIssued({ key: `${k}c` });
+        assert.deepEqual(await attempt(), { state: 'ok', last: false, issued: true });
+        assert.deepEqual(await attempt(), { state: 'ok', last: true, issued: true });
+        await pass(4 * unit);
+        assert.deepEqual(await attempt(), { state: 'missing' }, 'it still expires on time');
+      }));
 
     it('challenge: only one parallel pass wins', async () => {
       const k = newKey();
       await a.createChallenge({ key: `${k}c`, intentHash: 'A', ttlMs: 5_000 });
       assert.equal(await a.grantAge({ key: `${k}g`, intentHash: 'A' }), null);
       const out = await many(20, (s) =>
-        s.passChallenge({ key: `${k}c`, grantKey: `${k}g`, grantMs: 150 }),
+        s.passChallenge({ key: `${k}c`, grantKey: `${k}g`, grantMs: 5_000 }),
       );
       assert.equal(out.filter(Boolean).length, 1);
       assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 5 }), {
         state: 'missing',
       });
       const age = await a.grantAge({ key: `${k}g`, intentHash: 'A' });
-      assert.ok(age !== null && age >= 0 && age < 150);
+      assert.ok(age !== null && age >= 0 && age < 5_000);
       assert.equal(await a.grantAge({ key: `${k}g`, intentHash: 'B' }), null);
-      await sleep(190);
-      assert.equal(await a.grantAge({ key: `${k}g`, intentHash: 'A' }), null);
     });
+
+    it('grant: expires', () =>
+      timed(async ({ unit, pass }) => {
+        const k = newKey();
+        const grant = { key: `${k}g`, intentHash: 'A' };
+        await a.createChallenge({ key: `${k}c`, intentHash: 'A', ttlMs: 60_000 });
+        await a.passChallenge({ key: `${k}c`, grantKey: grant.key, grantMs: 2 * unit });
+        assert.notEqual(await a.grantAge(grant), null);
+        await pass(3 * unit);
+        assert.equal(await a.grantAge(grant), null);
+      }));
 
     it('challenge: parallel tries never exceed the limit', async () => {
       const k = newKey();
