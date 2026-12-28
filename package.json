@@ -1,6 +1,6 @@
 {
   "name": "@diegoaltoworks/guard",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "description": "Protect sensitive actions with limits, challenges and one-time grants.",
   "homepage": "https://github.com/diegoaltoworks/guard#readme",
   "repository": {
