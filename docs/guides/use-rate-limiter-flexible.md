@@ -2,7 +2,7 @@
 
 [rate-limiter-flexible](https://github.com/animir/node-rate-limiter-flexible) is mature, fast and supports more stores. If all you need is "N attempts per key, then block", use it and skip this package.
 
-`@diegoaltoworks/guard` answers a different question. A rate limiter answers _"has this key done too much?"_ This answers _"may this caller do this, right now, and if not, what would change that?"_
+A rate limiter answers _"has this key done too much?"_ Guard answers _"may this caller do this, right now, and if not, what would change that?"_
 
 ## What is different
 
@@ -20,7 +20,6 @@
 | Identifiers in the store  | As you pass them                                           | Hashed with your secret                                                                                |
 | Stores                    | Redis, Valkey, Postgres, MySQL, MongoDB, DynamoDB and more | Memory, Redis, Postgres, MySQL, MongoDB, DynamoDB and SQLite, or any limiter above through the adapter |
 | Cost per attempt          | One counter                                                | One entry per attempt in the window                                                                    |
-| Maturity                  | Widely used                                                | No track record yet                                                                                    |
 
 Two of these matter most:
 
@@ -60,8 +59,6 @@ const strategies = {
 
 `RateLimiterUnion` is not supported: list several limits instead.
 
-A source that must pass a challenge counts towards shared limits only when it passes. The guard notes that it has counted, so the limiter is asked once for each challenge, even if the answer is sent again. If a server stops between the two, or can't reach storage for a few seconds, that challenge can count twice. The guard's own limits don't have this gap.
+A source that must pass a challenge counts towards shared limits only when it passes. The limiter is asked once for each challenge, even if the answer is sent again. If a server stops between the two, or can't reach storage for a few seconds, that challenge can count twice. The guard's own limits don't have this gap.
 
-It knows a limiter by its class, `keyPrefix`, `points`, `duration` and `blockDuration`. If your live rules change one of these, the new limiter is asked, even for a challenge that is already open. Give each limiter a `keyPrefix` of its own.
-
-For a limiter port that you write, set `id` to say what it counts and how much it allows. Change it when either changes. Without an `id`, or a name in `limiters`, each server knows only its own limiter objects, so an answer that is sent again to another server can count again.
+Give each limiter a `keyPrefix` of its own. The guard tells limiters apart by that and by their settings, so a limiter that your live rules change is asked again.

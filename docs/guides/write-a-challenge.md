@@ -91,7 +91,7 @@ Say what the code approves, so nobody reads it out for something they didn't ask
 
 ## Let the user choose how
 
-Guard doesn't know or care how a code is sent. To let the user choose, put the choice in `metadata`:
+The guard doesn't know how a code is sent. To let the user choose, put the choice in `metadata`:
 
 ```ts
 metadata: { newEmail, sendBy: 'sms' }
@@ -188,8 +188,8 @@ For a different kind per action, there is nothing to build. Name each in `challe
 
 ## What doesn't fit
 
-- **A passkey**, or anything else that must hand data to the browser before it can answer. The result carries only an `id`.
-- **A CAPTCHA.** It shows that somebody is probably human, not that they are the owner. Check it before you call the guard.
+- **Anything that must hand data to the browser first**, such as a passkey. The result carries only an `id`.
+- **Anything that doesn't prove who the caller is.** See [Rules for any challenge](../reference/challenges.md#rules-for-any-challenge).
 
 ## Prove it
 

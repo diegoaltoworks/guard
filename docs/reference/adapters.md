@@ -50,6 +50,15 @@ It is asked on every call, so answer from memory. If it throws or sends somethin
 
 Hands plain counting to another library. See [rate-limiter-flexible](../guides/use-rate-limiter-flexible.md#using-both).
 
+```ts
+const perIp: LimiterPort = {
+  id: 'ip, 300 a minute',
+  count: async ({ key }) => ({ ok: true, retryMs: 0 }), // count one, in one atomic step
+};
+```
+
+Set `id` to what it counts and how much it allows, and change it when either changes. It lets any server know that a challenge has been counted. Without one, or a name in `limiters`, an answer sent again to another server can count twice.
+
 ## Bans
 
 Redis can lose its data. Keep lasting bans in your database, and pass a check as `isBanned: ({ signal, value }) => ...`.

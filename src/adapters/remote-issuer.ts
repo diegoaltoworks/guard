@@ -11,7 +11,7 @@ export interface RemoteIssuerOptions extends Remote {}
  *   POST {url}/issue   { id, resource, subject, action, metadata, signals, expiresInMs }  -> 2xx { "sent": true | false }
  *   POST {url}/verify  { id, resource, subject, action, metadata, signals, answer }       -> 2xx { "verified": true | false }
  *
- * Anything else counts as a failure, and a failure never grants access.
+ * Anything else counts as a failure, and a failure never allows anything.
  */
 export function remoteIssuer({ ...options }: RemoteIssuerOptions): ChallengePort {
   const post = createPoster({ ...options, name: 'The issuer' });

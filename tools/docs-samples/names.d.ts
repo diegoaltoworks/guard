@@ -1,4 +1,4 @@
-/** What the samples in the docs take from around them. Libraries have their real types. The rest is an app that we made up. */
+/** What the samples in the docs take from around them. Libraries have their real types. The rest is an example app. */
 import type {
   AnsweredChallenge,
   ActionName,
@@ -47,6 +47,7 @@ declare global {
   const storedCode: From<typeof import('@diegoaltoworks/guard/stored-code'), 'storedCode'>;
   type GuardRecord = import('@diegoaltoworks/guard/mongodb').GuardRecord;
   type StrategiesPort<A extends ActionName> = import('@diegoaltoworks/guard').StrategiesPort<A>;
+  type LimiterPort = import('@diegoaltoworks/guard').LimiterPort;
   type ChallengePort = import('@diegoaltoworks/guard').ChallengePort;
   type Strategy = import('@diegoaltoworks/guard').Strategy;
 

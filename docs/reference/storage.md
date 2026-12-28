@@ -121,7 +121,6 @@ It works on the main thread, so a wait for another process holds up everything e
 
 - **Connect to the primary**, never to a copy that may be behind. If something in between shares out reads, such as a proxy that splits them from writes, turn that off for the guard.
 - **Allow several connections for each call:** one for each signal you pass. See [Run several copies](../guides/run-several-copies.md#size-the-connections).
-
 - **Set timeouts**, as above, and [`timeoutMs`](../guides/run-several-copies.md#set-timeouts-from-the-inside-out) for the call as a whole.
 - **Clear out old rows on a schedule** in Postgres, MySQL and SQLite: delete where `expires_at` is in the past, in milliseconds. Leave those where it is null: they hold a ban with no end.
 - **Keep the clocks in sync** if you use MongoDB, DynamoDB or SQLite. They go by your server's clock. The others go by the database's.

@@ -15,7 +15,6 @@ export const isFunction = (v: unknown): v is (...args: readonly unknown[]) => un
 /** Takes anything, because a variable that isn't set gives undefined. */
 export const isSecret = (v: unknown): boolean => typeof v === 'string' && v.length >= 32;
 
-/** A test for membership of a fixed list. */
 export const oneOf =
   <const T extends string>(...allowed: readonly T[]) =>
   (v: unknown): v is T =>
@@ -25,14 +24,12 @@ export const oneOf =
 export const entriesOf = <K extends string, V>(o: Readonly<Partial<Record<K, V>>>) =>
   Object.entries(o) as [K, V][];
 
-/** An object with these methods, or undefined. */
 export const withMethods = <T extends object>(
   v: unknown,
   ...methods: readonly Extract<keyof T, string>[]
 ): T | undefined =>
   isRecord(v) && methods.every((m) => typeof v[m] === 'function') ? (v as unknown as T) : undefined;
 
-/** Whether the object has this key, so it can be read by it. */
 export const isKeyOf = <K extends string>(
   o: { readonly [P in K]: unknown },
   key: string,

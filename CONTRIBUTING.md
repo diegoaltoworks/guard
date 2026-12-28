@@ -97,7 +97,7 @@ A change to behaviour carries its docs. `bun run check:docs` checks the links, t
 
 The docs site is built from these same pages by `bun run site`, into `_site`. A push to `main` publishes it to GitHub Pages. Add a new page to the list in `tools/site/pages.mjs`.
 
-Diagrams are drawn by `tools/diagrams.mjs`, and the numbered flows come from `tools/flows.mjs`. Code samples in the docs use the same step numbers, so change both together. Edit the file, then run `bun run diagrams`. `bun run diagrams:export` then refreshes the copies in `assets/diagrams/svg` and `png`, for slides. It needs Chrome.
+Diagrams are drawn by `tools/diagrams.mjs`, and the numbered flows come from `tools/flows.mjs`. [Every path](docs/reference/every-path.md) comes from `tools/map.mjs`. Code samples in the docs use the same step numbers, so change both together. Edit the file, then run `bun run diagrams`. `bun run diagrams:export` then refreshes the copies in `assets/diagrams/svg` and `png`, for slides. It needs Chrome.
 
 ## Releasing
 

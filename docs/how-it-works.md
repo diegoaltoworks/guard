@@ -146,15 +146,16 @@ You send the intent with every call, and guard compares what you are about to do
 
 Guard stores hashes, never the details themselves.
 
-| Stored                                      | Lasts                                                                 |
-| ------------------------------------------- | --------------------------------------------------------------------- |
-| Challenge                                   | 5 minutes, or until answered or out of tries                          |
-| Grant                                       | 10 minutes, or until redeemed                                         |
-| Counts                                      | The limit's window                                                    |
-| Wait, block, protection                     | What you set                                                          |
-| Strikes                                     | 24 hours after the last one                                           |
-| Ban                                         | What you set, or until you lift it                                    |
-| A device or address that passed a challenge | 90 days, for [its share of codes](escalation.md#codes-are-shared-out) |
+| Stored                                                        | Lasts                                                                 |
+| ------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Challenge                                                     | 5 minutes, or until answered or out of tries                          |
+| Which answer was right, and which outside limiters counted it | 5 minutes                                                             |
+| Grant                                                         | 10 minutes, or until redeemed                                         |
+| Counts                                                        | The limit's window                                                    |
+| Wait, block, protection                                       | What you set                                                          |
+| Strikes                                                       | 24 hours after the last one                                           |
+| Ban                                                           | What you set, or until you lift it                                    |
+| A device or address that passed a challenge                   | 90 days, for [its share of codes](escalation.md#codes-are-shared-out) |
 
 You can change most of these in [Configuration](reference/configuration.md).
 

@@ -58,7 +58,6 @@ function createLadder({ counts, now }: OpenRow, { keys, ladder, memoryMs }: Judg
 
   return {
     say,
-    /** One more strike, and its step. */
     strike: () => {
       if (!ladder.length) return say('ok');
       const strikes = (counts.get(keys.strikes)?.n ?? 0) + 1;

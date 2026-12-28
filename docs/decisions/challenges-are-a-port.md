@@ -1,4 +1,4 @@
-# Challenges are a port with two methods
+# Challenges are a port
 
 Status: Accepted
 
@@ -8,9 +8,9 @@ Teams already have a way to send codes, a verification provider, or a service of
 
 ## Decision
 
-The port has `issue` and `verify`. The guard keeps the time limit, the tries, single use and the grant, so an adapter cannot get them wrong. A try is used up before the answer is checked. An optional third, `forget`, only tidies up.
+The port has `issue` and `verify`. The guard keeps the time limit, the tries, single use and the grant, so an adapter cannot get them wrong. A try is used up before the answer is checked. An optional method, `forget`, only tidies up.
 
 ## Consequences
 
-- Three adapters ship: a derived code, a code in your database and a remote service.
-- A challenge that hands data to the browser does not fit yet.
+- Any way to prove ownership fits, as long as the caller can answer with text.
+- A challenge that must hand data to the browser, such as a passkey, does not fit.

@@ -56,7 +56,6 @@ export function createJudging({
   readonly isBanned: BansPort | undefined;
   readonly receipts: Receipts;
 }) {
-  /** Bans, blocks, penalties and counting for one signal, in one storage call. */
   async function judgeSignal(
     { call, strategy }: Run,
     mode: JudgeInput['mode'],
@@ -71,7 +70,6 @@ export function createJudging({
     return buildSignalFinding(judgement);
   }
 
-  /** With a challenge's id, counts it once. */
   async function countInLimiter(
     run: Run,
     limit: ExternalLimit,
@@ -109,7 +107,7 @@ export function createJudging({
       ),
     );
 
-  /** One turn: every signal in it, and every outside limiter, side by side. With a challenge's id, each counts it once. */
+  /** With a challenge's id, each limit counts it once. */
   async function countTurn(run: Run, turn: Turn, signals: readonly SignalValue[], id?: string) {
     const [judged, limited] = await together([
       judgeEach(run, 'signal', 'request', signals, id),
@@ -184,7 +182,6 @@ export function createJudging({
     look: (run: Run, mode: 'peek' | 'check') =>
       judgeEach(run, 'signal', mode, buildSignals(run.call)),
 
-    /** Adds one to every failure limit whose signal is present. */
     countFailure(run: Run): Promise<readonly SignalFinding[]> {
       const hasFailureLimit = (signal: Per) =>
         run.strategy.limits.some((l) => isBuiltIn(l) && l.count === 'failures' && l.per === signal);

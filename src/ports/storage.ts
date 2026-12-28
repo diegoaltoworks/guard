@@ -3,7 +3,7 @@
  *
  * Implement this to keep state anywhere: memory, Redis, a SQL database.
  *
- * The core never locks and never retries. The adapter guarantees that:
+ * The core relies on the adapter for these guarantees:
  *  1. Every method is atomic, across every process sharing the storage.
  *     Use whatever fits: a Lua script, a transaction with row locks, a mutex.
  *  2. Expired data behaves as if it were gone, even if not yet deleted.

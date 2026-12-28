@@ -26,7 +26,7 @@ An action with no strategy, an intent missing a required field, or one with a fi
 
 ## run
 
-A shortcut for the separate calls. [Learn those first](../how-it-works.md#the-shortcut-run).
+A shortcut for the separate calls. See [How it works](../how-it-works.md#the-shortcut-run).
 
 `act` is whatever you are protecting: a read, a change or a delete. It runs only when both `respond` or `request`, and then `redeem`, allowed it. `run` waits for it.
 

@@ -16,7 +16,7 @@ Use this when several apps need the guard, and they shouldn't all have access to
 
 ## The flow
 
-It is the same as [in two places](../how-it-works.md#in-two-places), step for step. The difference is that the calls to the guard now cross the network.
+It is the same as [in two places](../how-it-works.md#in-two-places), step for step. The difference is that the calls to the guard cross the network.
 
 The downstream server talks to the user. The upstream server performs the action.
 

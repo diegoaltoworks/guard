@@ -1,4 +1,3 @@
-/** Puts the parts of a guard together. Each part has a file of its own. */
 import { isSecret } from '../shared/typed.js';
 import { createAnswering } from './answering.js';
 import { createAdmin } from './calls/admin.js';

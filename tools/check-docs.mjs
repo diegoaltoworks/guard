@@ -54,6 +54,8 @@ for (const file of files) {
   if (/<picture/.test(prose)) say(file, 'use a plain image, not <picture>');
   const odd = prose.match(/[\u2013\u2014\u2018\u2019\u201c\u201d\u2026]/);
   if (odd) say(file, `use plain punctuation, not ${odd[0]}`);
+  const stale = prose.match(/\b(currently|recently|previously|originally|at the moment|as of)\b/i);
+  if (stale) say(file, `"${stale[0]}" will go stale`);
   if (file !== GLOSSARY) {
     for (const word of avoided)
       if (new RegExp(`\\b${word}\\b`, 'i').test(prose))
@@ -76,8 +78,6 @@ for (const file of files) {
   for (const b of blocks)
     for (const s of sentences(b))
       if (count(s) > 25) say(file, `over 25 words: "${s.slice(0, 60)}..."`);
-  const stale = blocks.join('\n').match(/\b(currently|recently|at the moment|as of)\b/i);
-  if (stale) say(file, `"${stale[0]}" will go stale`);
 }
 const everything = files.map((f) => readFileSync(f, 'utf8')).join('\n');
 for (const f of readdirSync('assets/diagrams/png').filter((x) => x.startsWith('overview-'))) {

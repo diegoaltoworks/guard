@@ -1,6 +1,6 @@
 # Carry the challenge
 
-When the guard asks for a code, the result carries a `challenge` with an `id`. The caller sends it back with the answer. That is all it is.
+When the guard asks for a code, the result carries a `challenge` with an `id`. The caller sends it back with the answer.
 
 ```ts
 const asked = await guard.request({ intent, signals });
@@ -21,7 +21,7 @@ if (!answered.allowed) return answered;
 | How long it lasts | As long as the code, or until it is answered                               |
 | Is it secret?     | Treat it as private. It is no use without the answer                       |
 
-It is not a login session. The guard knows nothing about your logins, and never needs to.
+It is not a login session. The guard knows nothing about your logins.
 
 ## The shape is the same everywhere
 

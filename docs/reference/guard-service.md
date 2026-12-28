@@ -15,11 +15,11 @@ From `@diegoaltoworks/guard/guard-service`. Returns a listener for `node:http`. 
 
 `appOf` returns an app:
 
-| Field   | What it is                                                                               |
-| ------- | ---------------------------------------------------------------------------------------- |
-| `name`  | For your logs                                                                            |
-| `can`   | For each action, the calls it may make: `request`, `respond`, `redeem`, `reportFailure`. |
-| `admin` | `true` to let it `ban`, `unban`, `block` and `unblock`, for any signal                   |
+| Field   | What it is                                                                              |
+| ------- | --------------------------------------------------------------------------------------- |
+| `name`  | For your logs                                                                           |
+| `can`   | For each action, the calls it may make: `request`, `respond`, `redeem`, `reportFailure` |
+| `admin` | `true` to let it `ban`, `unban`, `block` and `unblock`, for any signal                  |
 
 ## appsByToken
 

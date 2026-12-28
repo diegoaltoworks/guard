@@ -35,7 +35,6 @@ export const buildWindowName = (action: string, count: BuiltInLimit['count'], wi
 export const buildAllowance = (value: Allowance | undefined, max: number, window: Duration) =>
   typeof value === 'object' ? value : { max: value ?? max, window };
 
-/** The signals that have a ladder. */
 export const findLadderSignals = (strategy: Strategy): readonly Per[] =>
   entriesOf(strategy.escalation ?? {}).flatMap(([signal, ladder]) => (ladder ? [signal] : []));
 

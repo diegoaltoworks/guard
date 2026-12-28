@@ -23,7 +23,6 @@ export interface Finding {
 /** The finding that ends a call. */
 export type Verdict = Finding & { readonly result: Result };
 
-/** What is known about one signal. */
 export interface SignalFinding extends Finding {
   /** Too many failures against it, so everyone needs a challenge. */
   readonly isProtected: boolean;

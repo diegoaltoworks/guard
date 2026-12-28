@@ -70,15 +70,13 @@ export function createReceipts({
       if ((await takePlace(storage, place)).state !== 'ok') return undefined;
       return { giveBack: () => storage.uncount({ key: at(id)('guesses'), member }) };
     },
-    /** Whether this very answer was found to be right before, for the same intent. */
     isRight: (call: Call, id: string, answer: string) => has(buildRight(call, id, answer)),
     rememberRight: (call: Call, id: string, answer: string, ttlMs: number) =>
       storage.createGrant({ ...buildRight(call, id, answer), ttlMs }),
 
     /**
-     * Runs `work` while no other answer to this challenge is dealt with, on any server. The turn is
-     * renewed for as long as the work takes. Undefined, and nothing is done, if the challenge ends
-     * first or nobody waits for the answer any more.
+     * One answer to a challenge at a time, on any server. Undefined, and nothing is done, if the
+     * challenge ends first or the caller has been answered.
      */
     async inTurn<T>(
       id: string,
@@ -109,9 +107,8 @@ export function createReceipts({
     },
 
     /**
-     * Counts in an outside limiter, unless that was done for this challenge already. Only for
-     * whoever has the turn. Noted only when there was room, so a full limiter is asked again. If a
-     * server stops before it has noted it, one challenge can count twice, but it never goes uncounted.
+     * Only for whoever has the turn. Noted after counting, so if a server stops in between, a
+     * challenge can count twice but never goes uncounted.
      */
     async countOnce(
       id: string,

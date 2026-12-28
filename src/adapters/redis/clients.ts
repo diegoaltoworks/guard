@@ -43,7 +43,6 @@ export interface NodeRedisLike {
 }
 /* eslint-enable no-restricted-syntax */
 
-/** Adapter for ioredis. */
 export const fromIoredis =
   ({ client }: { readonly client: IoredisLike }): RedisEval =>
   ({ script, keys, args }) =>

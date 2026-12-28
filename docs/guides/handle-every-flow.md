@@ -112,13 +112,13 @@ The guard makes a right answer work once. It does not recognise a repeated actio
 
 Lock the button on the first press, and the form on the first submit. The example client ignores a call that does not fit the current view.
 
-This is manners, not security. If two calls with the same code do reach the server, only one is accepted. The other may get a `403` after the action has run, so a client that does not lock can show a failure for something that worked.
+This is for the user, not for security. If two calls with the same code do reach the server, only one is accepted. The other may get a `403` after the action has run, so a client that does not lock can show a failure for something that worked.
 
 ## 10. The strategy changes
 
 Your team switches an action from open to sensitive. The next call gets a `202` instead of a `200`.
 
-There is nothing to deploy if the client draws every view for every action. So build all of them now, even for an action that never asks for a code today.
+There is nothing to deploy if the client draws every view for every action. So build all of them, even for an action that never asks for a code.
 
 ## Moments in between
 

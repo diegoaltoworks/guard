@@ -77,7 +77,7 @@ The address must be HTTPS, except on localhost. For a network that encrypts traf
 | `POST {url}/issue`  | `{ "sent": true }`, or `{ "sent": false }` if there is nobody to ask |
 | `POST {url}/verify` | `{ "verified": true }` or `{ "verified": false }`                    |
 
-Errors, timeouts, redirects and any other reply never grant access. It receives `answer` as the thing to check, along with the signals, the subject, the action and the metadata, so it must be one you trust.
+Errors, timeouts, redirects and any other reply never allow anything. It receives `answer` as the thing to check, along with the signals, the subject, the action and the metadata, so it must be one you trust.
 
 ## Rules for any challenge
 

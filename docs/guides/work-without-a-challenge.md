@@ -65,4 +65,4 @@ If you can challenge users later, add a `challenge` and change `level` to `sensi
 
 A challenge must prove that the caller is the owner. The guard trusts it that far: passing one lifts protection from the subject, and marks the device and address as known.
 
-A CAPTCHA shows that somebody is probably human, not who they are. If you want one, check it before you call the guard. The same goes for facts that many people could know, such as a date of birth.
+Facts that many people could know, such as a date of birth, don't prove that. Check them before you call the guard. See [Rules for any challenge](../reference/challenges.md#rules-for-any-challenge).

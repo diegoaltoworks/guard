@@ -62,9 +62,8 @@ export interface Guard<A extends ActionName = ActionName> {
    */
   redeem(args: RedeemArgs<A>): Promise<Result>;
   /**
-   * A shortcut: the three calls above in one, for when the action happens right here: request, or respond if
-   * there is an answer, then redeem, then `act`. Gives back what `act`
-   * returned, as `result`. The caller still has to keep the challenge and send it back.
+   * A shortcut for one app that asks and acts: `request`, or `respond` if there is an answer,
+   * then `redeem`, then `act`. `result` is what `act` returned.
    * If `act` throws, so does this, and the grant is already used.
    */
   run<T>(args: RunArgs<A, T>): Promise<RunResult<T>>;

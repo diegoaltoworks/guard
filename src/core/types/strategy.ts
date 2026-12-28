@@ -122,8 +122,8 @@ export interface Challenge {
 
 /**
  * enforce: apply the rules. The default.
- * observe: work out and report what would have happened, and grant everything.
- * off: grant everything, and check nothing.
+ * observe: work out and report what would have happened, and allow everything.
+ * off: allow everything, and check nothing.
  * closed: refuse everything.
  */
 export type Mode = 'enforce' | 'observe' | 'off' | 'closed';

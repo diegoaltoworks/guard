@@ -8,7 +8,7 @@ Each action needs its own rules, and teams change them as traffic changes. Rules
 
 ## Decision
 
-`strategies` is a record, or a port that is asked on every call. A strategy can be plain JSON. Every live answer is copied, frozen and checked in full, on every call. A failure keeps the last good answer, then the defaults, then refuses. Each strategy has a mode: `enforce`, `observe`, `off` or `closed`. `redeem` grants when the strategy needs no grant, so the calls never change.
+`strategies` is a record, or a port that is asked on every call. A strategy can be plain JSON. Every live answer is copied, frozen and checked in full, on every call. A failure keeps the last good answer, then the defaults, then refuses. Each strategy has a mode: `enforce`, `observe`, `off` or `closed`. `redeem` allows the action when the strategy needs no grant, so the calls never change.
 
 ## Consequences
 

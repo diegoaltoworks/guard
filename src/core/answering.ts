@@ -55,7 +55,6 @@ export function createAnswering({
   readonly receipts: Receipts;
   readonly background: GuardOptions['background'];
 }) {
-  /** Tells the port that it can tidy up. Nothing waits for it, and nothing depends on it. */
   function forget({ call, strategy }: Run, id: string) {
     const port = requireChallenge(strategy, ports);
     if (typeof port.forget !== 'function') return;
@@ -83,7 +82,7 @@ export function createAnswering({
 
   const unchecked = { answer: 'unchecked', outcome: 'failed', result: denied } as const;
 
-  /** Uses up a try, and asks the port. Undefined if the answer is right. */
+  /** Undefined if the answer is right. */
   async function check(
     { call, strategy }: Run,
     id: string,
@@ -96,7 +95,7 @@ export function createAnswering({
       if (attempt.state === 'missing') return { ...unchecked, detail: 'answer_missing' };
       if (attempt.state === 'changed')
         return { ...unchecked, answer: 'elsewhere', detail: 'intent_changed' };
-      // Tries that arrive together can pass the last one. Each is still a guess, so it counts.
+      // A right answer that waits keeps the challenge open after its last try. Another is still a guess.
       return { ...unchecked, answer: 'exhausted', detail: 'answer_exhausted' };
     }
 

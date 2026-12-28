@@ -2,7 +2,7 @@
 
 One map holds every check and every result. Each picture below is the same map, with one path lit up.
 
-Every path is run against the real guard by [a test](../../test/paths.test.ts), which also fails if any result on the map has no picture. The pictures are drawn from [`tools/map.mjs`](../../tools/map.mjs). Change that, then run `bun run diagrams`.
+Every path is run against the real guard by [a test](../../test/paths.test.ts), which also fails if any result on the map has no picture.
 
 ![The whole map](../../assets/paths/00-whole-map.svg)
 

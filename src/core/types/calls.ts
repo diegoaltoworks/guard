@@ -13,8 +13,8 @@ export interface AnsweredChallenge extends ChallengeToAnswer {
 }
 
 /**
- * What `respond` gives for a right answer, and `redeem` uses up. With `grants: 'always'`, `request` gives one too. Its id is new, and is not the
- * challenge's. Whoever holds it can act once, so keep it between your own services.
+ * What `respond` gives for a right answer, and `redeem` uses up. With `grants: 'always'`,
+ * `request` gives one too. Whoever holds it can act once, so keep it between your own services.
  */
 export interface Grant {
   readonly id: string;

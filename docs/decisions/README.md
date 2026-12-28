@@ -6,7 +6,7 @@ Each record says why one part of guard is the way it is. They are for people who
 - [Results are vague and events are specific](results-are-vague-and-events-are-specific.md)
 - [Escalate the source, protect the subject](escalate-the-source-protect-the-subject.md)
 - [A grant is redeemed once](a-grant-is-redeemed-once.md)
-- [Challenges are a port with two methods](challenges-are-a-port.md)
+- [Challenges are a port](challenges-are-a-port.md)
 - [rate-limiter-flexible is optional, not the base](rate-limiter-flexible-is-optional.md)
 - [One vocabulary](one-vocabulary.md)
 - [Strategies can come from a port](strategies-can-come-from-a-port.md)

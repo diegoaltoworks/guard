@@ -59,8 +59,8 @@ export type MetadataOf<A extends string> = A extends keyof Actions
   : Metadata;
 
 /**
- * One thing somebody wants to do, and nothing else: exactly what gets hashed. For an action in `Actions`, the resource and metadata are
- * exactly what you declared.
+ * One thing somebody wants to do, and nothing else: exactly what gets hashed. For an action in
+ * `Actions`, the resource and metadata are exactly what you declared.
  */
 export type Intent<A extends string = ActionName> = A extends keyof Actions
   ? AnyIntent &

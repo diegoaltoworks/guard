@@ -99,7 +99,6 @@ export async function runGates(
   return { ...result };
 }
 
-/** How many ms have passed since it was made. */
 export function startStopwatch() {
   const started = performance.now();
   return () => performance.now() - started;

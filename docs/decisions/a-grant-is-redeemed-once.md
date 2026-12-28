@@ -23,5 +23,5 @@ A right answer is accepted once, so a server that performs the action itself can
 - There is no grant when an action is open or switched off, so `redeem` takes it as optional. The service must always call `redeem`, and not decide by whether it has a grant.
 - It does not replace an idempotency key.
 - A grant that is sent must be good, whatever the level. An open action would otherwise accept a used one.
-- On an open action, `redeem` can't tell whether `request` allowed anything. `grants: 'always'` closes that, for one more write on each request. It is off by default, because an app that asks and acts has no use for it.
+- On an open action, `redeem` can't tell whether `request` allowed anything. `grants: 'always'` makes it able to, for one more write on each request.
 - A grant from `request` and one from `respond` are stored as different things. The first never stands in for a passed challenge.

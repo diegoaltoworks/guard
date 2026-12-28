@@ -10,7 +10,7 @@ A caller asks one question of a result: may this go ahead? If not, it needs to k
 
 A result has `allowed`, true or false. When false, it carries `challenge` if there is something to answer, or `retryAfter` if there is something to wait for. With neither, the answer is no. The challenge goes back as it came, with the answer added: `{ ...challenge, answer }`.
 
-`run` makes the calls in order, and calls `act` only when all of them allow it. It gives back `{ allowed: true, result }`, because the caller needs what the action returned. A refusal has no `result`. The name is neutral because it may read, change or delete. It is a shortcut and not the main way in: it hides the steps, and the caller still has to keep the challenge and send it back. So the README, the guides and the examples show the separate calls first. Those are also needed for an action that happens in another service.
+`run` makes the calls in order, and calls `act` only when all of them allow it. It gives back `{ allowed: true, result }`, and a refusal has no `result`. It is a shortcut for one app that asks and acts. The caller still keeps the challenge and sends it back.
 
 Events and metric labels say `allowed` or `denied`, because a label has to be text.
 
