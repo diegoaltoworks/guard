@@ -12,7 +12,6 @@ import { createIssuing } from './issuing.js';
 import { createJudging } from './judging.js';
 import { createKeys } from './keys.js';
 import { createPipeline } from './pipeline.js';
-import { createReceipts } from './receipts.js';
 import { createEmit } from './report.js';
 import { createStrategyLoader } from './strategy/load.js';
 import type { ActionName, Guard, GuardOptions, LiveGuardOptions } from './types.js';
@@ -32,12 +31,11 @@ export function createGuard(options: GuardOptions | LiveGuardOptions): Guard {
   const emit = createEmit(options);
   const handle = createPipeline(createStrategyLoader(options.strategies, ports), emit, timeoutMs);
 
-  const receipts = createReceipts({ storage, keys });
-  const judge = createJudging({ storage, keys, ports, isBanned, receipts });
+  const judge = createJudging({ storage, keys, ports, isBanned });
   const grants = createGrants({ storage, keys });
   const quota = createIssueQuota({ storage, keys });
   const issuing = createIssuing({ storage, keys, ports, quota, background });
-  const answering = createAnswering({ storage, keys, ports, receipts, background });
+  const answering = createAnswering({ storage, keys, ports, background });
 
   const request = createRequest({ handle, judge, grants, issuing });
   const respond = createRespond({ handle, judge, answering, quota });

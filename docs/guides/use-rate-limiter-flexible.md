@@ -59,6 +59,4 @@ const strategies = {
 
 `RateLimiterUnion` is not supported: list several limits instead.
 
-A source that must pass a challenge counts towards shared limits only when it passes. The limiter is asked once for each challenge, even if the answer is sent again. If a server stops between the two, or can't reach storage for a few seconds, that challenge can count twice. The guard's own limits don't have this gap.
-
-Give each limiter a `keyPrefix` of its own. The guard tells limiters apart by that and by their settings, so a limiter that your live rules change is asked again.
+A source that must pass a challenge counts towards shared limits only when it passes. An outside limiter counts each right answer, so one that is sent twice, or sent again after a wait, counts again. The guard's own limits count it once.

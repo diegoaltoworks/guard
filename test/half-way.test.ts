@@ -161,31 +161,20 @@ describe('once the challenge has been exchanged for a grant', () => {
   });
 });
 
-describe('a right answer whose receipt can not be stored', () => {
-  it('still counts, though the provider would never call it right again', async () => {
-    const { state, storage } = faulty({ createGrant: fails, uncount: fails });
-    const { challenge } = setup({ storage });
-    const { right } = await challenge();
-    state.isOn = true;
-    assert.equal((await right()).allowed, true);
-  });
-});
-
 describe('a server that is suspended while it checks an answer', () => {
-  it('loses its turn, and still only one answer is let through', async () => {
-    let ahead = 0;
-    const storage = memoryStorage({ now: () => Date.now() + ahead });
+  it('lets only one answer through, however late it goes on', async () => {
     const waiting: (() => void)[] = [];
     const checking = () => new Promise<void>((resolve) => void waiting.push(resolve));
-    const { guard, challenge } = setup({ storage, checking });
+    const { guard, challenge } = setup({ checking });
     const { right } = await challenge();
     const first = right();
     while (waiting.length < 1) await sleep(5);
-    ahead = 6_000;
     const second = right();
     while (waiting.length < 2) await sleep(5);
-    waiting.forEach((go) => go());
-    const all = await Promise.all([first, second]);
+    waiting[1]!();
+    const all = [await second];
+    waiting[0]!();
+    all.push(await first);
     const passed = all.filter((r) => r.allowed);
     assert.equal(passed.length, 1);
     const grant = passed[0]!.grant!;

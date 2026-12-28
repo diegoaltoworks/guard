@@ -5,7 +5,10 @@
 What is kept in storage has not changed, so this is safe to run beside 0.1.6.
 
 - **Right answers:** once a challenge is exchanged for a grant, `respond` allows, even if a later storage call fails or `timeoutMs` runs out. The event then has the outcome `allowed` and an `error`, and is logged as `warn`. Before, the answer was refused and the challenge was gone
-- **Providers that check a code only once:** a right answer still counts if the guard can't store that it was right
+- **Fewer storage calls:** `respond` makes about half as many after an escalation. The guard no longer remembers right answers or takes answers in turns. One challenge still gives one grant, and tries are never exceeded
+- **Answers that wait for a full limit:** each one uses a try. A provider that can check a code only once needs a new challenge afterwards
+- **Outside limiters:** each right answer counts, so one that is sent again counts again
+- **`LimiterPort`:** `id` is gone. Remove it from your own ports
 - **Intents and signals:** each call works on its own copy, so changing the objects during a call has no effect on it
 - **Docs:** [what holds when something fails](docs/guides/run-several-copies.md#what-holds-when-something-fails), and which rules apply to a challenge that is already open
 

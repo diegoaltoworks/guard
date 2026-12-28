@@ -18,8 +18,6 @@ export interface Run {
   readonly gate: Gate;
   /** From here on this is the answer, whatever fails or however long the rest takes. */
   readonly commit: (verdict: Verdict) => void;
-  /** Whether the caller has been answered already, because the time was up. */
-  readonly isOver: () => boolean;
 }
 
 export interface Handling {
@@ -66,7 +64,7 @@ export function createPipeline(
           return { outcome: 'blocked', detail: 'mode_closed', result: denied };
         if (!strategy) return { ...failure, result: denied };
 
-        const run: Run = { call, strategy, gate, commit, isOver: time.isOver };
+        const run: Run = { call, strategy, gate, commit };
         const missing = await reportMissing(run);
         // A failure is still counted against whatever is there.
         const verdict = missing && !isReport ? missing : await body(run);

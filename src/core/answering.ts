@@ -10,7 +10,6 @@ import { describeChallenge } from './issuing.js';
 import { readId } from './keys.js';
 import type { Keys, Turn } from './keys.js';
 import type { Run } from './pipeline.js';
-import type { Receipts } from './receipts.js';
 import { requireChallenge } from './strategy/named-ports.js';
 import type { NamedPorts } from './strategy/named-ports.js';
 import { buildChallengeSettings } from './strategy/settings.js';
@@ -43,13 +42,11 @@ export function createAnswering({
   storage,
   keys,
   ports,
-  receipts,
   background,
 }: {
   readonly storage: StoragePort;
   readonly keys: Keys;
   readonly ports: NamedPorts;
-  readonly receipts: Receipts;
   readonly background: GuardOptions['background'];
 }) {
   function forget({ call, strategy }: Run, id: string) {
@@ -96,8 +93,8 @@ export function createAnswering({
       if (attempt.state === 'missing') return { ...unchecked, detail: 'answer_missing' };
       if (attempt.state === 'changed')
         return { ...unchecked, answer: 'elsewhere', detail: 'intent_changed' };
-      // A right answer that waits keeps the challenge open after its last try. Another is still a guess.
-      return { ...unchecked, answer: 'exhausted', detail: 'answer_exhausted' };
+      // Whoever used the last try has been counted for it. This may be a copy of a right answer.
+      return { ...unchecked, detail: 'answer_exhausted' };
     }
 
     const result = attempt.last ? denied : challenged(id);
@@ -123,55 +120,16 @@ export function createAnswering({
       : { answer: 'wrong', outcome: 'failed', detail: 'answer_wrong', result };
   }
 
-  /**
-   * As `check`, for an answer that may still have to wait for room. Once it is known to be right it
-   * uses no more tries, and the port is not asked again: some can only check a code once.
-   */
-  async function checkOnce(
-    run: Run,
-    id: string,
-    answer: string,
-  ): Promise<AnswerFinding | undefined> {
-    const { call, strategy } = run;
-    const { maxTries: max, expiresMs: ttlMs } = buildChallengeSettings(strategy);
-    // Comparing with an answer that is known to be right is a guess too.
-    const guess = await receipts.takeGuess(id, { max, ttlMs });
-    if (!guess) return { ...unchecked, answer: 'exhausted', detail: 'answer_exhausted' };
-    if (await receipts.isRight(call, id, answer)) {
-      await guess.giveBack();
-      const intent = await storage.challengeIntent({ key: keys.challenge(id) });
-      return intent === null ? { ...unchecked, detail: 'answer_missing' } : undefined;
-    }
-    const problem = await check(run, id, answer);
-    if (!problem) {
-      // These only help an answer that has to wait. A port may never call this one right again, so go on.
-      await receipts.rememberRight(call, id, answer, ttlMs).catch(() => undefined);
-      await guess.giveBack().catch(() => undefined);
-    } else if (problem.answer === 'elsewhere') await guess.giveBack();
-    return problem;
-  }
-
   return {
     async tryAnswer(run: Run, sent: unknown, countRest: CountRest): Promise<AnswerFinding> {
       const id = readId(sent);
       if (id === undefined) return { ...unchecked, detail: 'answer_missing' };
-      const answer = readAnswer(sent);
+      const problem = await check(run, id, readAnswer(sent));
+      if (problem) return problem;
 
-      const uncounted = keys.readUncounted(id);
-      const mayWait = uncounted < 4;
-      const decide = async (): Promise<AnswerFinding> => {
-        const problem = await (mayWait ? checkOnce(run, id, answer) : check(run, id, answer));
-        if (problem) return problem;
-
-        // Before the exchange, so a full limit leaves the challenge to be answered again.
-        const full = mayWait ? await countRest({ uncounted, id }) : undefined;
-        return full ? { ...full, answer: 'unchecked' } : exchangeForGrant(run, id);
-      };
-      // As one step, or a duplicate could fail and end the challenge before the first is exchanged.
-      const { expiresMs: ttlMs } = buildChallengeSettings(run.strategy);
-      const turn = { ttlMs, isOver: run.isOver };
-      const missing = { ...unchecked, detail: 'answer_missing' } as const;
-      return (await receipts.inTurn(id, turn, decide)) ?? missing;
+      // Before the exchange, so a full limit leaves the challenge to be answered again.
+      const full = await countRest({ uncounted: keys.readUncounted(id), id });
+      return full ? { ...full, answer: 'unchecked' } : exchangeForGrant(run, id);
     },
   };
 }

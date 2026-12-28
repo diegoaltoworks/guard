@@ -29,7 +29,8 @@ When the guard's `timeoutMs` runs out, it answers as if storage were down: refus
 - **Tries are never exceeded.** Each is taken in storage before the answer is checked.
 - **Once a challenge is exchanged for a grant, the answer is allowed.** What follows, such as clearing a penalty, can't change that. If it fails, the event has the outcome `allowed` and an `error`, and the user may be challenged again sooner.
 - **If the reply is lost, so is the grant.** The user is challenged again.
-- **Answers to one challenge are checked one at a time**, in turns that are renewed while the check runs. A server that can't renew its turn for 5 seconds loses it, but not the work it has started. Your provider or an [outside limiter](use-rate-limiter-flexible.md) can then be asked twice.
+- **When the guard can't finish an answer, it refuses.** After a full limit or a failure, the same answer can be sent again while tries are left. Otherwise the user asks for another challenge.
+- **Copies of an answer that arrive together are each checked.** One is allowed. Your provider and an [outside limiter](use-rate-limiter-flexible.md) are asked for each.
 
 The guard doesn't make your own action happen once. If a repeat would matter, give the action an idempotency key.
 

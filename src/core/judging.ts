@@ -8,15 +8,9 @@ import type { Finding, SignalFinding } from './finding.js';
 import { buildJudgeInput } from './judge-input.js';
 import type { Keys, Turn } from './keys.js';
 import type { Run } from './pipeline.js';
-import type { Receipts } from './receipts.js';
-import { identifyLimiter, requireLimiter } from './strategy/named-ports.js';
+import { requireLimiter } from './strategy/named-ports.js';
 import type { NamedPorts } from './strategy/named-ports.js';
-import {
-  buildChallengeSettings,
-  isBuiltIn,
-  isExternal,
-  findLadderSignals,
-} from './strategy/settings.js';
+import { isBuiltIn, isExternal, findLadderSignals } from './strategy/settings.js';
 import { together } from './together.js';
 import type { ExternalLimit, Per, Strategy } from './types.js';
 
@@ -48,13 +42,11 @@ export function createJudging({
   keys,
   ports,
   isBanned,
-  receipts,
 }: {
   readonly storage: StoragePort;
   readonly keys: Keys;
   readonly ports: NamedPorts;
   readonly isBanned: BansPort | undefined;
-  readonly receipts: Receipts;
 }) {
   async function judgeSignal(
     { call, strategy }: Run,
@@ -70,25 +62,13 @@ export function createJudging({
     return buildSignalFinding(judgement);
   }
 
-  async function countInLimiter(
-    run: Run,
-    limit: ExternalLimit,
-    id?: string,
-  ): Promise<SignalFinding> {
+  async function countInLimiter(run: Run, limit: ExternalLimit): Promise<SignalFinding> {
     const { call, strategy } = run;
     const found = buildSignals(call).find(([signal]) => signal === limit.per);
     if (!found) throw new Error(`There is no "${limit.per}"`); // the pipeline has refused already
     const [signal, value] = found;
     const key = keys.signal({ signal, value, suffix: call.intent.action, strategy });
-    const port = requireLimiter(limit, ports);
-    const count = () => port.count({ key });
-    const { ok, retryMs } = await (id === undefined
-      ? count()
-      : receipts.countOnce(id, {
-          what: keys.limiterCount(identifyLimiter(limit, port), key),
-          ttlMs: buildChallengeSettings(strategy).expiresMs,
-          count,
-        }));
+    const { ok, retryMs } = await requireLimiter(limit, ports).count({ key });
     if (ok) return { ...unpenalised, outcome: 'passed' };
     if (limit.onHit === 'escalate') return judgeSignal(run, 'strike', found);
     return { ...unpenalised, outcome: 'limited', detail: 'external_limit', result: wait(retryMs) };
@@ -107,7 +87,7 @@ export function createJudging({
       ),
     );
 
-  /** With a challenge's id, each limit counts it once. */
+  /** With a challenge's id, each of the guard's own limits counts it once. */
   async function countTurn(run: Run, turn: Turn, signals: readonly SignalValue[], id?: string) {
     const [judged, limited] = await together([
       judgeEach(run, 'signal', 'request', signals, id),
@@ -119,7 +99,7 @@ export function createJudging({
             run.gate({
               step: 'limiter',
               signal: limit.per,
-              check: () => countInLimiter(run, limit, id),
+              check: () => countInLimiter(run, limit),
             }),
           ),
       ),
@@ -164,7 +144,7 @@ export function createJudging({
       return { findings, uncounted };
     },
 
-    /** Counts what `countRequest` left out, as one entry for the challenge however often it is done. */
+    /** Counts what `countRequest` left out, as one entry for the challenge however often it is done. An outside limiter counts each time. */
     async countRest(
       run: Run,
       { uncounted, id }: { readonly uncounted: Turn; readonly id: string },

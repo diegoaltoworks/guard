@@ -1,4 +1,4 @@
-/** A right answer that must wait for room still works afterwards, whichever port checks it. */
+/** Right answers: when they have to wait for room, and when copies of one arrive together. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
@@ -12,7 +12,6 @@ import type {
   GuardEvent,
   GuardOptions,
   Limit,
-  LimiterPort,
   Signals,
   StoragePort,
   StrategiesPort,
@@ -21,6 +20,8 @@ import { onEachStore, secret, what, wrong } from './setup.js';
 import { next } from './visitors.js';
 
 type Send = (message: { code: string }) => Promise<boolean>;
+
+const SINGLE_USE = 'a provider that uses up the code when it checks it';
 
 const kinds: Record<string, (send: Send) => ChallengePort> = {
   localIssuer: (send) => localIssuer({ secret, send }),
@@ -37,7 +38,7 @@ const kinds: Record<string, (send: Send) => ChallengePort> = {
       },
     });
   },
-  'a provider that uses up the code when it checks it': (send) => {
+  [SINGLE_USE]: (send) => {
     const codes = new Map<string, string>();
     return {
       issue: async ({ challenge: { id } }) => {
@@ -96,7 +97,7 @@ function setup(
     /** Changes the rules while the guards run. */
     change: (limits: readonly Limit[]) => void (live.shared = limits),
     last: () => events.filter((e) => !e.step).at(-1)?.detail,
-    details: () => events.map((e) => e.detail),
+    steps: () => events.map((e) => e.step),
     /** A challenge that has been sent, and how to answer it. */
     challenge: async (asking: Signals = signals) => {
       await guard.request({ intent, signals: asking });
@@ -123,30 +124,41 @@ onEachStore(({ storage, pass }) => {
   const fill = (guard: ReturnType<typeof setup>['guard']) =>
     guard.request({ intent, signals: { ip: '2.2.2.2' } });
 
-  for (const [name, make] of Object.entries(kinds)) {
+  for (const [name, make] of Object.entries(kinds).filter(([name]) => name !== SINGLE_USE)) {
     describe(name, () => {
       it('a right answer works once there is room, and only once', async () => {
-        const { guard, challenge, checks } = setup(storage, brief, make);
+        const { guard, challenge } = setup(storage, brief, make);
         const { right } = await challenge();
         await fill(guard);
         assert.equal(next(await right()), 'wait');
         await pass(1_600);
         assert.equal(next(await right()), 'allowed');
-        assert.equal(checks.count, 1, 'the port is not asked twice');
         assert.equal(next(await right()), 'stop');
       });
 
-      it('waiting uses up no tries, even on the last one', async () => {
+      it('waiting uses a try, and with none left only a new challenge helps', async () => {
         const { guard, challenge } = setup(storage, brief, make);
-        const { right, wrong } = await challenge();
+        const { right } = await challenge();
         await fill(guard);
-        for (let i = 0; i < 2; i++) assert.equal(next(await wrong()), 'challenge');
-        for (let i = 0; i < 6; i++) assert.equal(next(await right()), 'wait');
+        for (let i = 0; i < 3; i++) assert.equal(next(await right()), 'wait');
         await pass(1_600);
-        assert.equal(next(await right()), 'allowed');
+        assert.equal(next(await right()), 'stop');
+        const again = await challenge();
+        assert.equal(next(await again.right()), 'allowed');
       });
     });
   }
+
+  it('a provider that uses up the code needs a new challenge after a wait', async () => {
+    const { guard, challenge } = setup(storage, brief, kinds[SINGLE_USE]);
+    const { right } = await challenge();
+    await fill(guard);
+    assert.equal(next(await right()), 'wait');
+    await pass(1_600);
+    assert.equal(next(await right()), 'challenge');
+    const again = await challenge();
+    assert.equal(next(await again.right()), 'allowed');
+  });
 
   it('once an answer is known to be right, others still need tries of their own', async () => {
     const { guard, challenge } = setup(storage, brief);
@@ -201,38 +213,16 @@ onEachStore(({ storage, pass }) => {
     const limits = { 'with nothing left to count': [], 'with a shared limit left': brief };
     for (const [name, make] of Object.entries(kinds))
       for (const [when, shared] of Object.entries(limits))
-        it(`${name}: one is let through, and none is wrong, ${when}`, async () => {
-          const { challenge, details } = setup(storage, shared, slowly(make));
+        it(`${name}: exactly one is let through, ${when}`, async () => {
+          const { challenge, steps } = setup(storage, shared, slowly(make));
           const { right, rightElsewhere, wrong } = await challenge();
-          // So that a duplicate has the last try.
           await wrong();
-          const before = details().length;
+          await wrong();
+          // The first has the last try, and the others are too late.
           const all = await Promise.all([right(), rightElsewhere(), right(), rightElsewhere()]);
           assert.equal(all.filter((r) => r.allowed).length, 1);
-          const seen = details().slice(before);
-          assert.ok(!seen.includes('answer_wrong') && !seen.includes('answer_exhausted'));
+          assert.ok(!steps().includes('strike'), 'a copy is no strike');
         });
-  });
-
-  it('an answer whose time is up stops waiting for its turn', async () => {
-    const make = (send: Send): ChallengePort => {
-      const port = kinds['memoryChallenge']!(send);
-      let isFirst = true;
-      return {
-        ...port,
-        verify: async (asked) => {
-          if (isFirst) await sleep(900);
-          isFirst = false;
-          return port.verify(asked);
-        },
-      };
-    };
-    const { challenge, checks } = setup(storage, [], make, { timeoutMs: 600 });
-    const { wrong } = await challenge();
-    const all = await Promise.all([wrong(), wrong()]);
-    assert.deepEqual(all.map(next), ['stop', 'stop']);
-    await sleep(600);
-    assert.equal(checks.count, 1);
   });
 
   it('a background that throws changes no answer', async () => {
@@ -275,27 +265,16 @@ onEachStore(({ storage, pass }) => {
       };
     }
 
-    it('counts one challenge once, however many answers arrive together', async () => {
+    it('counts every right answer, and no wrong one', async () => {
       const { state, port } = limiter();
       const { challenge } = setup(storage, [{ per: 'action', limiter: port }]);
-      const { right } = await challenge();
+      const { right, wrong } = await challenge();
       const before = state.asked;
-      const all = await Promise.all([right(), right(), right()]);
+      await wrong();
+      assert.equal(state.asked, before);
+      const all = await Promise.all([right(), right()]);
       assert.equal(all.filter((r) => r.allowed).length, 1);
-      assert.equal(state.asked - before, 1);
-    });
-
-    it('counts it once when another limit made the answer wait', async () => {
-      const { state, port } = limiter();
-      const { guard, challenge } = setup(storage, [...brief, { per: 'action', limiter: port }]);
-      const { right } = await challenge();
-      await fill(guard);
-      const before = state.asked;
-      assert.equal(next(await right()), 'wait');
-      assert.equal(next(await right()), 'wait');
-      await pass(1_600);
-      assert.equal(next(await right()), 'allowed');
-      assert.equal(state.asked - before, 1);
+      assert.equal(state.asked - before, 2);
     });
 
     it('is asked again after it was full, and never skipped', async () => {
@@ -313,109 +292,17 @@ onEachStore(({ storage, pass }) => {
       const { challenge, last } = setup(storage, [{ per: 'action', limiter: port }]);
       const { right, wrong } = await challenge();
       await wrong();
-      await wrong();
       state.fail = true;
       assert.equal(next(await right()), 'stop');
       assert.equal(last(), 'storage_error');
       state.fail = false;
       assert.equal(next(await right()), 'allowed');
     });
-
-    describe('when the rules change while an answer waits', () => {
-      /** Counted in the first limiter, and waiting for the shared limit. */
-      async function waiting(first: LimiterPort) {
-        const t = setup(storage, [...brief, { per: 'action', limiter: first }]);
-        const answers = await t.challenge();
-        await fill(t.guard);
-        assert.equal(next(await answers.right()), 'wait');
-        return { ...t, ...answers };
-      }
-
-      it('a limiter that is new is asked', async () => {
-        const [a, b] = [limiter(), limiter(0)];
-        const { change, right } = await waiting(a.port);
-        change([{ per: 'action', limiter: b.port }]);
-        assert.equal(next(await right()), 'wait');
-        assert.equal(b.state.asked, 1);
-      });
-
-      it('a limiter that has moved is not asked again', async () => {
-        const [a, b] = [limiter(), limiter()];
-        const { change, right } = await waiting(a.port);
-        const before = a.state.asked;
-        change([
-          { per: 'action', limiter: b.port },
-          { per: 'action', limiter: a.port },
-        ]);
-        assert.equal(next(await right()), 'allowed');
-        assert.deepEqual([a.state.asked - before, b.state.asked], [0, 1]);
-      });
-
-      it('an id says that a limiter made again is the same one, or is not', async () => {
-        for (const [id, asked] of [
-          ['100 a minute', 0],
-          ['5 a minute', 1],
-        ] as const) {
-          const [a, b] = [limiter(), limiter()];
-          const { change, right } = await waiting({ ...a.port, id: '100 a minute' });
-          change([{ per: 'action', limiter: { ...b.port, id } }]);
-          assert.equal(next(await right()), 'allowed');
-          assert.equal(b.state.asked, asked, id);
-        }
-      });
-    });
-
-    it('is asked again for a signal with another value', async () => {
-      const { state, port } = limiter();
-      const { guard, challenge } = setup(storage, [...brief, { per: 'client', limiter: port }]);
-      const { answer, code } = await challenge({ ...signals, client: 'a' });
-      await guard.request({ intent, signals: { ip: '2.2.2.2', client: 'c' } });
-      const from = (client: string) => answer(code, { signals: { ...signals, client } });
-      const before = state.asked;
-      for (const client of ['a', 'a', 'b']) assert.equal(next(await from(client)), 'wait');
-      assert.equal(state.asked - before, 2);
-    });
-
-    it('two limiters are each counted once', async () => {
-      const [a, b] = [limiter(), limiter(1)];
-      const { challenge } = setup(storage, [
-        { per: 'action', limiter: a.port },
-        { per: 'action', limiter: b.port },
-      ]);
-      const { right } = await challenge();
-      const before = a.state.asked;
-      assert.equal(next(await right()), 'wait');
-      b.state.room = Infinity;
-      assert.equal(next(await right()), 'allowed');
-      assert.equal(a.state.asked - before, 1);
-    });
   });
 });
 
-describe('the turn of an answer', () => {
-  it('lasts as long as a slow limiter takes, so nothing is counted twice', async () => {
-    // Twice as fast as the real time, so a turn that is not renewed runs out half way.
-    const storage = memoryStorage({ now: () => Date.now() * 2 });
-    let asked = 0;
-    let takes = 0;
-    const slow = {
-      count: async () => {
-        asked++;
-        await sleep(takes);
-        return { ok: true, retryMs: 0 };
-      },
-    };
-    const { challenge } = setup(storage, [{ per: 'client', limiter: slow }]);
-    const { answer, code } = await challenge({ ...signals, client: 'a' });
-    const before = asked;
-    takes = 3_500;
-    const right = () => answer(code, { signals: { ...signals, client: 'a' } });
-    const all = await Promise.all([right(), right()]);
-    assert.equal(all.filter((r) => r.allowed).length, 1);
-    assert.equal(asked - before, 1);
-  });
-
-  it('is not taken for a challenge that does not exist', async () => {
+describe('a made-up challenge id', () => {
+  it('counts towards nothing', async () => {
     const storage = memoryStorage();
     const judged: string[] = [];
     const spied: StoragePort = {
