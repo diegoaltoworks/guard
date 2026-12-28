@@ -64,6 +64,14 @@ describe('storedCode', () => {
     assert.equal((await request()).allowed, true);
   });
 
+  it('a failure to tidy up does not refuse a right answer', async () => {
+    const by = memoryChallenge({ generate: () => 'code', send: async () => true });
+    const failing: ChallengePort = { ...by, forget: () => Promise.reject(new Error('down')) };
+    const { request, respond } = guardWith(failing);
+    await request();
+    assert.equal((await respond('code')).allowed, true);
+  });
+
   it('refuses expired and missing rows', async () => {
     const a = setup();
     await a.request();
@@ -156,7 +164,7 @@ describe('memoryChallenge', () => {
   const verify = (by: ReturnType<typeof memoryChallenge>, answer: string, id = 'one') =>
     by.verify({ challenge: { ...challenge, id }, signals: {}, answer });
 
-  it('accepts the code it sent, once, for that challenge and in that process', async () => {
+  it('accepts the code it sent until it is told to forget it, for that challenge and in that process', async () => {
     const sent: string[] = [];
     const make = () =>
       memoryChallenge({
@@ -173,6 +181,8 @@ describe('memoryChallenge', () => {
     assert.equal(await verify(by, code, 'two'), false);
     assert.equal(await verify(make(), code), false);
     assert.equal(await verify(by, code), true);
+    assert.equal(await verify(by, code), true, 'the guard decides when it is used');
+    await by.forget?.({ challenge });
     assert.equal(await verify(by, code), false);
   });
   it('forgets a code when its time is up, and says when nobody was there', async () => {

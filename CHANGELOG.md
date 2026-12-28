@@ -6,6 +6,11 @@ There is no 0.1.4. What is kept in storage has not changed, so this is safe to r
 
 **Before you upgrade on MySQL:** if a proxy sends plain reads to a copy, turn that off for the guard. Its first read of a record is now a plain one, and it must reach the primary.
 
+- **Live rules:** when answers from a strategies port arrive out of order, an older one no longer replaces a newer one as the last good strategy. Before, a change to `closed` could be lost if the port then failed
+- **Waiting answers:** a right answer that finds a shared limit full uses up no tries, even on the last one, and works once there is room with any challenge port. Before, it could run out of tries, and `storedCode` and `memoryChallenge` had already deleted the code
+- **Outside limiters:** one challenge counts once in a limiter that is asked when it is passed, however many times it is answered. Before, each right answer counted
+- **`ChallengePort`:** a new optional method, `forget`, called once a challenge has been passed. `storedCode` now removes its row there, not in `verify`
+- **`background`:** it also receives the work of `forget`
 - **MySQL:** a check that changes nothing no longer locks its record, and takes one query. Callers who share a signal, such as `client`, no longer wait for each other because of it
 - **SQLite:** a check that changes nothing no longer waits for a turn to write
 - **`storageContract`:** a store that answers slowly no longer fails the tests of what expires, if what it answered was right

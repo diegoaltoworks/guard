@@ -22,12 +22,21 @@ export interface ChallengePort {
     readonly signals: Readonly<Signals>;
     readonly expiresInMs: number;
   }): Promise<boolean>;
-  /** True only if `answer` is right for this exact challenge. Throw if you can't tell. */
+  /**
+   * True only if `answer` is right for this exact challenge. Throw if you can't tell. There is no
+   * need to use the answer up: the guard lets one through, once.
+   */
   verify(what: {
     readonly challenge: IssuedChallenge;
     readonly signals: Readonly<Signals>;
     readonly answer: string;
   }): Promise<boolean>;
+  /**
+   * Optional. The challenge was passed and can't be answered again, so whatever was kept for it can
+   * go. It is not called for one that runs out of time or tries. Nothing waits for it, and a
+   * failure changes nothing.
+   */
+  forget?(what: { readonly challenge: IssuedChallenge }): Promise<void>;
 }
 
 interface AnyChallenge {

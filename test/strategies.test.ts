@@ -168,6 +168,57 @@ describe('live strategies', () => {
     assert.equal(last().detail, 'mode_closed');
   });
 
+  describe('when answers arrive out of order', () => {
+    /** A source that answers when it is told to. */
+    function slow() {
+      const waiting: { answer: (s: Strategy) => void; fail: (e: Error) => void }[] = [];
+      const get = () =>
+        new Promise<Strategy>((answer, fail) => {
+          waiting.push({ answer, fail });
+        });
+      return { ...setup({ get, defaults: { transfer: sensitive } }), waiting };
+    }
+    const closed: Strategy = { ...sensitive, mode: 'closed' };
+    const down = new Error('down');
+
+    it('an answer to an earlier call never replaces a later one', async () => {
+      const { guard, waiting, last } = slow();
+      const calls = [guard.request(c), guard.request(c)];
+      waiting[1]!.answer(closed);
+      assert.equal(next(await calls[1]!), 'stop');
+      waiting[0]!.answer(sensitive);
+      await calls[0];
+      const during = guard.request(c);
+      waiting[2]!.fail(down);
+      assert.equal(next(await during), 'stop');
+      assert.equal(last().detail, 'mode_closed');
+    });
+
+    it('a later answer still replaces an earlier one', async () => {
+      const { guard, waiting } = slow();
+      const calls = [guard.request(c), guard.request(c)];
+      waiting[0]!.answer(closed);
+      waiting[1]!.answer(sensitive);
+      await Promise.all(calls);
+      const during = guard.request(c);
+      waiting[2]!.fail(down);
+      assert.equal(next(await during), 'challenge');
+    });
+
+    it('a later answer that is invalid or fails replaces nothing', async () => {
+      const { guard, waiting, last } = slow();
+      const calls = [guard.request(c), guard.request(c), guard.request(c)];
+      waiting[2]!.fail(down);
+      waiting[1]!.answer({ level: 'open' } as Strategy);
+      waiting[0]!.answer(closed);
+      await Promise.all(calls);
+      const during = guard.request(c);
+      waiting[3]!.fail(down);
+      await during;
+      assert.equal(last().detail, 'mode_closed');
+    });
+  });
+
   it('uses defaults before the first good answer, and refuses without them', async () => {
     const get = () => {
       throw new Error('down');

@@ -22,6 +22,8 @@ Both receive the same `challenge`:
 
 `signals` say where the call came from. `issue` also gets the time to live, and `verify` also gets the `answer`.
 
+A port can also have `forget({ challenge })`. The guard calls it once the challenge has been passed, so you can remove what you kept for it. It is not called when a challenge runs out of time or tries, so give what you keep an end of its own.
+
 Pass the port as `challenge: { by: myChallenge }` in a strategy.
 
 ## Local or remote
@@ -177,6 +179,7 @@ For a different kind per action, there is nothing to build. Name each in `challe
 **In `verify`:**
 
 - **Return `true` only for the right answer to this challenge.** Check it by `id`.
+- **You need not use the answer up.** The guard lets one through, once. If a provider can check a code only once, that works too: the guard doesn't ask again about an answer that was right.
 - **Throw when you can't tell.** Nothing is allowed, but it does use a try.
 - **Compare secrets in constant time**, with `timingSafeEqual`.
 

@@ -28,7 +28,7 @@ interface Settings {
   readonly onEvent?: EventsPort | readonly EventsPort[];
   /** Extra durable ban check, e.g. your database. */
   readonly isBanned?: BansPort;
-  /** Keeps background sends alive on serverless platforms, e.g. `waitUntil`. */
+  /** Keeps background work alive, such as a send, on serverless platforms, e.g. `waitUntil`. */
   readonly background?: (what: { readonly work: Promise<void> }) => void;
   readonly prefix?: string;
   /**

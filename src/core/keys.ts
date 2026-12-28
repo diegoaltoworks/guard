@@ -50,6 +50,19 @@ export function createKeys({
     return start + mark.toString('hex').slice(0, 12);
   };
 
+  /** What a challenge is for. Change anything here, and its answer and its grant are useless. */
+  const hashIntent = (
+    { intent: { resource, subject, action, metadata } }: Call,
+    proof: Proof = 'passed',
+  ) =>
+    hash(
+      proof === 'passed' ? 'intent' : 'intent allowed',
+      resource,
+      subject,
+      action,
+      toCanonical(metadata ?? {}),
+    );
+
   return {
     /** Observing keeps its own state, so it can never affect a strategy that enforces. */
     signal: ({ signal, value, suffix, strategy }: SignalKey) =>
@@ -68,6 +81,12 @@ export function createKeys({
 
     challenge: (id: string) => `${prefix}:{${hash('challenge', id)}}:challenge`,
 
+    /** Where it is noted what has been done for a challenge. */
+    receipt: (id: string, what: string) => `${prefix}:{${hash('challenge', id)}}:receipt:${what}`,
+    /** An answer to one challenge, for one intent. */
+    answer: (call: Call, id: string, answer: string) =>
+      hash('answer', id, hashIntent(call, 'passed'), answer.trim()),
+
     /** A grant's id starts with its challenge's, because stores that shard must keep the two together. */
     grant: (id: string) => {
       const [challenge, own, ...more] = id.split('.');
@@ -79,15 +98,7 @@ export function createKeys({
     /** One subject, as a member of a window that counts different ones. */
     subject: (call: Call) => hash('subject', buildSubject(call)),
 
-    /** What a challenge is for. Change anything here, and its answer and its grant are useless. */
-    intent: ({ intent: { resource, subject, action, metadata } }: Call, proof: Proof = 'passed') =>
-      hash(
-        proof === 'passed' ? 'intent' : 'intent allowed',
-        resource,
-        subject,
-        action,
-        toCanonical(metadata ?? {}),
-      ),
+    intent: hashIntent,
   };
 }
 export type Keys = ReturnType<typeof createKeys>;

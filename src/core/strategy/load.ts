@@ -39,7 +39,8 @@ export function createStrategyLoader(sources: Sources, ports: NamedPorts): Strat
   );
   const plain = checkPlain(fixed, ports);
   /** The last good strategy from the port, by action. */
-  const lastGood = new Map<string, unknown>();
+  const lastGood = new Map<string, { readonly source: unknown; readonly turn: number }>();
+  let turns = 0;
 
   async function resolve(source: unknown, { from, closedEnds }: LoadRequest) {
     const { shut, value } = {
@@ -54,16 +55,19 @@ export function createStrategyLoader(sources: Sources, ports: NamedPorts): Strat
 
   async function loadLatest(request: LoadRequest): Promise<Loaded> {
     const { action } = request.from.intent;
+    const turn = ++turns;
     const source = port ? snapshot(await port.get(request.from)) : fixed.get(action);
     if (source === undefined) throw new Error(`No strategy for action "${action}"`);
     const loaded = await resolve(source, request);
-    if (port && !port.varies) lastGood.set(action, source);
+    // Answers can arrive out of order. The one that was asked for last is the newest.
+    if (port && !port.varies && turn > (lastGood.get(action)?.turn ?? 0))
+      lastGood.set(action, { source, turn });
     return loaded;
   }
 
   async function fallBack(request: LoadRequest, error: unknown): Promise<Loaded> {
     const { action } = request.from.intent;
-    for (const source of port ? [lastGood.get(action), fixed.get(action)] : []) {
+    for (const source of port ? [lastGood.get(action)?.source, fixed.get(action)] : []) {
       if (source === undefined) continue;
       try {
         return { ...(await resolve(source, request)), error };

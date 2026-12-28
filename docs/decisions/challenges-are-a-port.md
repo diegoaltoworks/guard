@@ -8,7 +8,7 @@ Teams already have a way to send codes, a verification provider, or a service of
 
 ## Decision
 
-The port has `issue` and `verify`. The guard keeps the time limit, the tries, single use and the grant, so an adapter cannot get them wrong. A try is used up before the answer is checked.
+The port has `issue` and `verify`. The guard keeps the time limit, the tries, single use and the grant, so an adapter cannot get them wrong. A try is used up before the answer is checked. An optional third, `forget`, only tidies up.
 
 ## Consequences
 

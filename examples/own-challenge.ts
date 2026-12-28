@@ -167,4 +167,5 @@ export const pickedBy = ({
 }): ChallengePort => ({
   issue: async (what) => (await (await pick(what.challenge))?.issue(what)) ?? false,
   verify: async (what) => (await (await pick(what.challenge))?.verify(what)) ?? false,
+  forget: async (what) => (await pick(what.challenge))?.forget?.(what),
 });

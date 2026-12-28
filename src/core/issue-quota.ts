@@ -2,14 +2,14 @@
  * How many challenges may be sent for one subject. Each device and each ip has a share, and one
  * that has passed before has a share of its own, outside the total.
  *
- * It uses the same rolling windows as limits do, on keys of its own, with no ladder: a full
- * window means "not now", and never a penalty.
+ * It uses the same rolling windows as limits do, on keys of its own.
  */
 import { randomUUID } from 'node:crypto';
 import type { StoragePort } from '../ports/storage.js';
 import { findSources } from './call.js';
 import type { Call } from './call.js';
 import type { Keys } from './keys.js';
+import { takePlace } from './place.js';
 import { buildChallengeSettings } from './strategy/settings.js';
 import type { Per, Strategy } from './types.js';
 
@@ -50,31 +50,11 @@ export function createIssueQuota({
     },
   ) {
     const at = (suffix: string) => keys.issues(call, source, suffix);
-    const judgement = await storage.judge({
-      mode: 'request',
-      keys: {
-        ban: at('ban'),
-        block: at('block'),
-        protect: at('known'),
-        strikes: at('strikes'),
-        wait: at('wait'),
-        challenge: at('challenge'),
-        ignored: at('ignored'),
-        persisted: at('persisted'),
-      },
-      windows: [{ key: at('issues'), member, windowMs, max, onHit: 'wait', protectMs: 0 }],
-      ladder: [],
-      burst: 0,
-      burstMs: 1,
-      persist: 0,
-      persistMs: 1,
-      memoryMs: 1,
-    });
+    const judgement = await takePlace(storage, { at, name: 'issues', member, windowMs, max });
     return {
       signal: source[0],
       isFull: judgement.state !== 'ok',
       retryMs: judgement.retryMs,
-      // The storage reports whether the `protect` key is set. Here, that key says "known".
       isKnown: judgement.protected,
     };
   }

@@ -28,7 +28,7 @@ localIssuer({
 
 ## storedCode
 
-Keeps a keyed hash of each code in your database. Clear out old rows on a schedule.
+Keeps a keyed hash of each code in your database. A row is removed once its challenge has been passed. Clear out the rest on a schedule, by `expiresAt`.
 
 ```ts
 storedCode({

@@ -13,7 +13,7 @@ Durations are text such as `30s`, `10m`, `1h` or `7d`, or a number of millisecon
 | `limiters`                     | none     | Limiter ports that a limit can name in `limiter`                                                                                                                |
 | `metrics`, `logger`, `onEvent` | none     | See [Metrics, logs and events](metrics.md)                                                                                                                      |
 | `isBanned`                     | none     | A durable ban check, such as your database                                                                                                                      |
-| `background`                   | none     | Keeps a background send alive on serverless platforms, such as `({ work }) => waitUntil(work)`                                                                  |
+| `background`                   | none     | Keeps background work alive on serverless platforms, such as `({ work }) => waitUntil(work)`                                                                    |
 | `timeoutMs`                    | none     | How long one call may take in all, in milliseconds. See [Set timeouts](../guides/run-several-copies.md#set-timeouts-from-the-inside-out)                        |
 | `prefix`                       | `guard`  | The start of every storage key                                                                                                                                  |
 

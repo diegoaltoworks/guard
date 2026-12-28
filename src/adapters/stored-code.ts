@@ -14,6 +14,7 @@ export interface CodeStore {
   find(row: {
     readonly id: string;
   }): Promise<{ codeHash: string; expiresAt: Date } | null | undefined>;
+  /** Called once the challenge has been passed. */
   remove(row: { readonly id: string }): Promise<void>;
 }
 
@@ -59,11 +60,10 @@ export function storedCode({
       if (!row || row.expiresAt.getTime() <= Date.now()) return false;
       const given = Buffer.from(hash(id, answer.trim()));
       const expected = Buffer.from(row.codeHash);
-      if (given.length !== expected.length || !timingSafeEqual(given, expected)) return false;
-      // The guard already ensures single use. A failed tidy-up must not refuse a correct code.
-      await store.remove({ id }).catch(() => {});
-      return true;
+      return given.length === expected.length && timingSafeEqual(given, expected);
     },
+    // Not in `verify`: a right answer may have to wait, and is then sent again.
+    forget: ({ challenge: { id } }) => store.remove({ id }),
   };
 }
 

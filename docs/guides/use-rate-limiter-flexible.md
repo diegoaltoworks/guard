@@ -59,3 +59,5 @@ const strategies = {
 ```
 
 `RateLimiterUnion` is not supported: list several limits instead.
+
+A source that must pass a challenge counts towards shared limits only when it passes. The guard notes that it has counted, so the limiter is asked once for each challenge, even if the answer is sent again. If a server stops between the two, or the limiter takes more than a few seconds, that challenge can count twice. The guard's own limits don't have this gap.
