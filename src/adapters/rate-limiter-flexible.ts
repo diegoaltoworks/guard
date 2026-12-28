@@ -7,6 +7,13 @@ export interface FlexibleLimiter {
   consume(key: string, points?: number): Promise<{ msBeforeNext: number }>;
 }
 
+/** Read each time, because a limiter's points can be changed while it runs. */
+function describeLimiter(limiter: object): string | undefined {
+  if (!isRecord(limiter) || typeof limiter['keyPrefix'] !== 'string') return undefined;
+  const { keyPrefix, points, duration, blockDuration } = limiter;
+  return JSON.stringify([limiter.constructor.name, keyPrefix, points, duration, blockDuration]);
+}
+
 /**
  * Use any single rate-limiter-flexible limiter as a limit.
  * RateLimiterUnion is not supported: list several limits instead.
@@ -17,6 +24,9 @@ export function fromRateLimiterFlexible({
   readonly limiter: FlexibleLimiter;
 }): LimiterPort {
   return {
+    get id() {
+      return describeLimiter(limiter);
+    },
     async count({ key }) {
       try {
         await limiter.consume(key);

@@ -1,6 +1,7 @@
 /** Checks an answer to a challenge, and gives a grant for a right one. */
 import { randomUUID } from 'node:crypto';
 import type { StoragePort } from '../ports/storage.js';
+import { quietly } from '../shared/quietly.js';
 import { isRecord } from '../shared/typed.js';
 import { isFilled } from './call.js';
 import { challenged, denied } from './finding.js';
@@ -60,7 +61,7 @@ export function createAnswering({
     if (typeof port.forget !== 'function') return;
     const tidy = async () => port.forget?.({ challenge: describeChallenge(call, id) });
     const work = tidy().catch(() => undefined);
-    background?.({ work });
+    quietly(() => background?.({ work }));
   }
 
   async function exchangeForGrant(run: Run, id: string): Promise<AnswerFinding> {
@@ -156,12 +157,19 @@ export function createAnswering({
 
       const uncounted = keys.readUncounted(id);
       const mayWait = uncounted < 4;
-      const problem = await (mayWait ? checkOnce(run, id, answer) : check(run, id, answer));
-      if (problem) return problem;
+      const decide = async (): Promise<AnswerFinding> => {
+        const problem = await (mayWait ? checkOnce(run, id, answer) : check(run, id, answer));
+        if (problem) return problem;
 
-      // Before the exchange, so a full limit leaves the challenge to be answered again.
-      const full = mayWait ? await countRest({ uncounted, id }) : undefined;
-      return full ? { ...full, answer: 'unchecked' } : exchangeForGrant(run, id);
+        // Before the exchange, so a full limit leaves the challenge to be answered again.
+        const full = mayWait ? await countRest({ uncounted, id }) : undefined;
+        return full ? { ...full, answer: 'unchecked' } : exchangeForGrant(run, id);
+      };
+      // As one step, or a duplicate could fail and end the challenge before the first is exchanged.
+      const { expiresMs: ttlMs } = buildChallengeSettings(run.strategy);
+      const turn = { ttlMs, isOver: run.isOver };
+      const missing = { ...unchecked, detail: 'answer_missing' } as const;
+      return (await receipts.inTurn(id, turn, decide)) ?? missing;
     },
   };
 }

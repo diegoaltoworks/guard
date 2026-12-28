@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { IssuedChallenge } from '../ports/challenge.js';
 import type { StoragePort } from '../ports/storage.js';
+import { quietly } from '../shared/quietly.js';
 import type { Call } from './call.js';
 import { challenged, denied, wait } from './finding.js';
 import type { Finding } from './finding.js';
@@ -115,7 +116,7 @@ export function createIssuing({
         () => {},
         () => {},
       );
-      background?.({ work: settled });
+      quietly(() => background?.({ work: settled }));
       return { outcome: 'challenged', detail: 'challenge_issued', result: challenged(id) };
     },
   };

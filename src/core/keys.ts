@@ -83,6 +83,8 @@ export function createKeys({
 
     /** Where it is noted what has been done for a challenge. */
     receipt: (id: string, what: string) => `${prefix}:{${hash('challenge', id)}}:receipt:${what}`,
+    /** One count of one limiter. Its rules are part of it, because a stricter one has not been asked yet. */
+    limiterCount: (limiter: string, key: string) => hash('limiter', limiter, key),
     /** An answer to one challenge, for one intent. */
     answer: (call: Call, id: string, answer: string) =>
       hash('answer', id, hashIntent(call, 'passed'), answer.trim()),

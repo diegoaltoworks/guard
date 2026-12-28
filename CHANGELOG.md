@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.1.6
 
+What is kept in storage has not changed, so this is safe to run beside 0.1.5. The fixes hold fully once every copy is updated.
+
+- **Answers that arrive together:** answers to one challenge are now dealt with one at a time, on any server. Before, a duplicate of a right answer could count as wrong, and on the last try it ended the challenge for both. `respond` makes a few more storage calls because of it
+- **Outside limiters and live rules:** if a limiter is replaced while a challenge is open, the new one is asked. Before, it was skipped if it had the same place in `limits`. A limiter is also asked again if the signal it counts has another value
+- **Slow outside limiters:** a limiter that takes more than 5 seconds no longer lets the same challenge be counted again
+- **`LimiterPort`:** a new optional field, `id`, says which limiter it is on any server. `fromRateLimiterFlexible` sets it from the key prefix and the limits
+- **`background`:** if it throws, the answer stays the same. Before, a right answer could be refused after its grant was made
 - **`storageContract`:** a timer that fires a moment early no longer fails the test of what counts from when it was last seen
 
 ## 0.1.5

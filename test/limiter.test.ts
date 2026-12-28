@@ -91,4 +91,17 @@ describe('rate-limiter-flexible as a limit', () => {
     assert.deepEqual(await go(), { allowed: false });
     assert.equal(events[0]!.outcome, 'error');
   });
+
+  it('has an id that says what it counts and allows, so any server knows it again', () => {
+    const identify = (points: number, keyPrefix = 'ip') =>
+      fromRateLimiterFlexible({
+        limiter: new RateLimiterMemory({ points, duration: 60, keyPrefix }),
+      }).id;
+    assert.equal(typeof identify(5), 'string');
+    assert.equal(identify(5), identify(5));
+    assert.notEqual(identify(5), identify(6));
+    assert.notEqual(identify(5), identify(5, 'client'));
+    const plain = { consume: async () => ({ msBeforeNext: 0 }) };
+    assert.equal(fromRateLimiterFlexible({ limiter: plain }).id, undefined);
+  });
 });

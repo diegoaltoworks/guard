@@ -9,7 +9,7 @@ import { buildJudgeInput } from './judge-input.js';
 import type { Keys, Turn } from './keys.js';
 import type { Run } from './pipeline.js';
 import type { Receipts } from './receipts.js';
-import { requireLimiter } from './strategy/named-ports.js';
+import { identifyLimiter, requireLimiter } from './strategy/named-ports.js';
 import type { NamedPorts } from './strategy/named-ports.js';
 import {
   buildChallengeSettings,
@@ -71,13 +71,26 @@ export function createJudging({
     return buildSignalFinding(judgement);
   }
 
-  async function countInLimiter(run: Run, limit: ExternalLimit): Promise<SignalFinding> {
+  /** With a challenge's id, counts it once. */
+  async function countInLimiter(
+    run: Run,
+    limit: ExternalLimit,
+    id?: string,
+  ): Promise<SignalFinding> {
     const { call, strategy } = run;
     const found = buildSignals(call).find(([signal]) => signal === limit.per);
     if (!found) throw new Error(`There is no "${limit.per}"`); // the pipeline has refused already
     const [signal, value] = found;
     const key = keys.signal({ signal, value, suffix: call.intent.action, strategy });
-    const { ok, retryMs } = await requireLimiter(limit, ports).count({ key });
+    const port = requireLimiter(limit, ports);
+    const count = () => port.count({ key });
+    const { ok, retryMs } = await (id === undefined
+      ? count()
+      : receipts.countOnce(id, {
+          what: keys.limiterCount(identifyLimiter(limit, port), key),
+          ttlMs: buildChallengeSettings(strategy).expiresMs,
+          count,
+        }));
     if (ok) return { ...unpenalised, outcome: 'passed' };
     if (limit.onHit === 'escalate') return judgeSignal(run, 'strike', found);
     return { ...unpenalised, outcome: 'limited', detail: 'external_limit', result: wait(retryMs) };
@@ -98,28 +111,17 @@ export function createJudging({
 
   /** One turn: every signal in it, and every outside limiter, side by side. With a challenge's id, each counts it once. */
   async function countTurn(run: Run, turn: Turn, signals: readonly SignalValue[], id?: string) {
-    const limiters = run.strategy.limits.filter(isExternal);
-    const count = (limit: ExternalLimit) => {
-      if (id === undefined) return countInLimiter(run, limit);
-      const { expiresMs: ttlMs } = buildChallengeSettings(run.strategy);
-      return receipts.countOnce(
-        { id, name: `${limit.per}:${String(limiters.indexOf(limit))}`, ttlMs },
-        {
-          count: () => countInLimiter(run, limit),
-          counted: { ...unpenalised, outcome: 'passed' },
-        },
-      );
-    };
     const [judged, limited] = await together([
       judgeEach(run, 'signal', 'request', signals, id),
       together(
-        limiters
+        run.strategy.limits
+          .filter(isExternal)
           .filter((limit) => chooseTurn(limit.per) === turn)
           .map((limit) =>
             run.gate({
               step: 'limiter',
               signal: limit.per,
-              check: () => count(limit),
+              check: () => countInLimiter(run, limit, id),
             }),
           ),
       ),
@@ -169,20 +171,13 @@ export function createJudging({
       run: Run,
       { uncounted, id }: { readonly uncounted: Turn; readonly id: string },
     ): Promise<readonly SignalFinding[]> {
-      const count = async () => {
-        const findings: SignalFinding[] = [];
-        for (const [turn, signals] of planTurns(run)) {
-          if (turn < uncounted) continue;
-          findings.push(...(await countTurn(run, turn, signals, id)));
-          if (findWorst(findings)) break;
-        }
-        return findings;
-      };
-      // Storage knows an entry it has seen. An outside limiter doesn't, so answers must not reach it together.
-      const asksLimiter = run.strategy.limits.some(
-        (limit) => isExternal(limit) && chooseTurn(limit.per) >= uncounted,
-      );
-      return asksLimiter ? receipts.inTurn(id, count) : count();
+      const findings: SignalFinding[] = [];
+      for (const [turn, signals] of planTurns(run)) {
+        if (turn < uncounted) continue;
+        findings.push(...(await countTurn(run, turn, signals, id)));
+        if (findWorst(findings)) break;
+      }
+      return findings;
     },
 
     /** Counts nothing. `peek` also looks for a wait or a challenge, `check` only for a block or a ban. */

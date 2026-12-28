@@ -16,6 +16,8 @@ export interface Run {
   readonly call: Call;
   readonly strategy: Strategy;
   readonly gate: Gate;
+  /** Whether the caller has been answered already, because the time was up. */
+  readonly isOver: () => boolean;
 }
 
 export interface Handling {
@@ -63,7 +65,7 @@ export function createPipeline(
           return { outcome: 'blocked', detail: 'mode_closed', result: denied };
         if (!strategy) return { ...failure, result: denied };
 
-        const run: Run = { call, strategy, gate };
+        const run: Run = { call, strategy, gate, isOver: time.isOver };
         const missing = await reportMissing(run);
         // A failure is still counted against whatever is there.
         const verdict = missing && !isReport ? missing : await body(run);
