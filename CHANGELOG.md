@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3
 
 **Before you upgrade:** update every copy before you set `grants` in a flag, because older ones refuse a strategy with a field they don't know. If you wrote an adapter that implements the storage port itself, add `createGrant`, and run `storageContract` again. One made with `storageFrom` needs no change.
 
