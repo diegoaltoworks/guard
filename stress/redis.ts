@@ -72,9 +72,13 @@ export async function startRedis(...settings: readonly string[]): Promise<Server
         '0',
         ...settings,
       ],
-      { stdio: 'ignore' },
+      { stdio: ['ignore', 'pipe', 'pipe'] },
     );
     running.add(child);
+    let output = '';
+    const keep = (text: Buffer) => void (output = (output + String(text)).slice(-2_000));
+    child.stdout?.on('data', keep);
+    child.stderr?.on('data', keep);
     const failed = new Promise<never>((_, reject) => {
       child.once('error', () =>
         reject(
@@ -83,16 +87,23 @@ export async function startRedis(...settings: readonly string[]): Promise<Server
           ),
         ),
       );
-      child.once('exit', () =>
-        reject(new Error(`Redis stopped while starting, with: ${settings.join(' ')}`)),
+      // On close, not exit, because by then all of its output has arrived.
+      child.once('close', () =>
+        reject(new Error(`Redis stopped while starting, with: ${settings.join(' ')}\n${output}`)),
       );
     });
     failed.catch(() => undefined);
     if (admin.status === 'wait') admin.connect().catch(() => undefined);
-    await Promise.race([
-      failed,
-      until('Redis to start', async () => (await admin.ping()) === 'PONG'),
-    ]);
+    try {
+      await Promise.race([
+        failed,
+        until('Redis to start', async () => (await admin.ping()) === 'PONG'),
+      ]);
+    } catch (error) {
+      admin.disconnect();
+      await kill();
+      throw error;
+    }
   };
   const kill = async () => {
     if (child.exitCode !== null || child.signalCode !== null) return;
@@ -119,11 +130,17 @@ export async function startRedis(...settings: readonly string[]): Promise<Server
 
 /** Three primaries, each with a replica that takes over by itself. */
 export async function startCluster() {
-  const servers = await Promise.all(
+  const starting = await Promise.allSettled(
     Array.from({ length: 6 }, () =>
       startRedis('--cluster-enabled', 'yes', '--cluster-node-timeout', '1000'),
     ),
   );
+  const servers = starting.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []));
+  const failed = starting.find((s) => s.status === 'rejected');
+  if (failed) {
+    await Promise.all(servers.map((s) => s.stop()));
+    throw failed.reason;
+  }
   const [first, ...others] = servers;
   if (!first) throw new Error('No servers');
   const primaries = servers.slice(0, 3);
