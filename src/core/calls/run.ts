@@ -1,3 +1,4 @@
+import { readCall } from '../call.js';
 import type { Guard } from '../types.js';
 
 /** The other three calls in one, for an app that asks and acts. */
@@ -6,7 +7,9 @@ export function createRun({
   respond,
   redeem,
 }: Pick<Guard, 'request' | 'respond' | 'redeem'>): Guard['run'] {
-  return async ({ act, challenge, ...args }) => {
+  return async ({ act, challenge, ...rest }) => {
+    // One copy for both calls below.
+    const args = { ...rest, ...readCall(rest) };
     const answer = challenge?.answer;
     const first =
       challenge && answer !== undefined

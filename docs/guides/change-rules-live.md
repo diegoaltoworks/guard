@@ -85,4 +85,6 @@ The guard asks on every call. Use a client that answers from memory.
 
 - Counts belong to a limit's `per`, `count` and window. Changing the window starts a fresh count.
 - A challenge already sent must be answered through the same challenge port. If you change `by`, people ask again once it ends.
+- An answer is judged by the rules in force when it arrives: its tries, its limits and how long the grant lasts.
+- What was counted when the challenge started is not counted again when it is passed. A new limit there counts from the next request.
 - Blocks and bans already in force stay until they end or you lift them.

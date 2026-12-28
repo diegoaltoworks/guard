@@ -2,17 +2,20 @@ import type { AnswerFinding, Answering } from '../answering.js';
 import { readCall } from '../call.js';
 import { allowed, denied, findWorst } from '../finding.js';
 import type { SignalFinding, Verdict } from '../finding.js';
+import type { IssueQuota } from '../issue-quota.js';
 import type { Judge } from '../judging.js';
 import type { Pipeline, Run } from '../pipeline.js';
+import { together } from '../together.js';
 import type { Guard } from '../types.js';
 
 interface Parts {
   readonly handle: Pipeline;
   readonly judge: Judge;
   readonly answering: Answering;
+  readonly quota: IssueQuota;
 }
 
-export function createRespond({ handle, judge, answering }: Parts): Guard['respond'] {
+export function createRespond({ handle, judge, answering, quota }: Parts): Guard['respond'] {
   async function countMistake(run: Run, { answer }: AnswerFinding) {
     if (answer !== 'wrong' && answer !== 'exhausted') return;
     const counted = await judge.countFailure(run);
@@ -41,7 +44,8 @@ export function createRespond({ handle, judge, answering }: Parts): Guard['respo
         return findWorst(rest);
       });
     const checked = await gate({ step: 'verify', check });
-    if (checked.answer === 'right') await judge.relax(run, [...findings, ...rest]);
+    if (checked.answer === 'right')
+      await together([quota.remember(run.call), judge.relax(run, [...findings, ...rest])]);
     await countMistake(run, checked);
     return checked;
   }

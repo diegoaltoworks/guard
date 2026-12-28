@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+What is kept in storage has not changed, so this is safe to run beside 0.1.6.
+
+- **Right answers:** once a challenge is exchanged for a grant, `respond` allows, even if a later storage call fails or `timeoutMs` runs out. The event then has the outcome `allowed` and an `error`, and is logged as `warn`. Before, the answer was refused and the challenge was gone
+- **Providers that check a code only once:** a right answer still counts if the guard can't store that it was right
+- **Intents and signals:** each call works on its own copy, so changing the objects during a call has no effect on it
+- **Docs:** [what holds when something fails](docs/guides/run-several-copies.md#what-holds-when-something-fails), and which rules apply to a challenge that is already open
+
 ## 0.1.6
 
 What is kept in storage has not changed, so this is safe to run beside 0.1.5. The fixes hold fully once every copy is updated.

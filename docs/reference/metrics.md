@@ -45,12 +45,12 @@ For your own metrics adapter, `METRICS` lists every name, unit and label, so you
 
 ## Log levels
 
-| Level   | What                                          |
-| ------- | --------------------------------------------- |
-| `error` | Something the guard depends on broke          |
-| `warn`  | Blocks, bans, bursts, and protection starting |
-| `info`  | Every other final outcome                     |
-| `debug` | Each gate                                     |
+| Level   | What                                                                                  |
+| ------- | ------------------------------------------------------------------------------------- |
+| `error` | Something the guard depends on broke                                                  |
+| `warn`  | Blocks, bans, bursts, protection starting, and a failure after the answer was settled |
+| `info`  | Every other final outcome                                                             |
+| `debug` | Each gate                                                                             |
 
 ## Calls
 

@@ -45,6 +45,10 @@ function chooseLevel(e: GuardEvent): LogLevel {
   if (e.outcome === 'error') return 'error';
   if (e.step) return 'debug';
   const serious =
-    e.outcome === 'blocked' || e.outcome === 'banned' || e.detail === 'protect_started';
+    e.outcome === 'blocked' ||
+    e.outcome === 'banned' ||
+    e.detail === 'protect_started' ||
+    // Something failed after the answer was settled.
+    e.error !== undefined;
   return serious ? 'warn' : 'info';
 }

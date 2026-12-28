@@ -18,6 +18,6 @@ Some limits are shared by many callers: the codes sent for one subject, or the t
 - A strategy with shared limits costs a further round trip for each kind.
 - A caller who is refused learns about their own limit first, not the most serious one.
 - When the total for a subject is used up, an owner on a new device waits for the window to pass.
-- An answer that arrives while your provider is still sending counts as wrong.
+- An answer to a [discreet](../reference/configuration.md#challenge) challenge that arrives before the sending is confirmed counts as wrong, and uses a try. It works afterwards. To treat it differently would show that it was right. Other challenges reply only after the sending.
 - A shared limit can fill up while someone is answering. `respond` then says when to try again, and keeps the challenge.
 - Any storage adapter must implement `markIssued`.

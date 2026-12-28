@@ -180,6 +180,7 @@ For a different kind per action, there is nothing to build. Name each in `challe
 
 - **Return `true` only for the right answer to this challenge.** Check it by `id`.
 - **You need not use the answer up.** The guard lets one through, once. If a provider can check a code only once, that works too: the guard doesn't ask again about an answer that was right.
+- **Give the same answer if asked twice, where you can.** If a server stops or storage fails just after the check, the guard has no record of it and asks again. A provider that has used the code up then says no, and the user asks for another challenge.
 - **Set a short timeout.** Answers to one challenge are checked one at a time, so a slow check holds up the next answer to that challenge. It holds up no other challenge.
 - **Throw when you can't tell.** Nothing is allowed, but it does use a try.
 - **Compare secrets in constant time**, with `timingSafeEqual`.

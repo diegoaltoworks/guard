@@ -1,6 +1,6 @@
 /** One call to the guard: what is wanted, who wants it, and every signal it carries. */
 import { toCanonical } from '../shared/canonical.js';
-import { entriesOf, isRecord } from '../shared/typed.js';
+import { copyJson, entriesOf, isRecord } from '../shared/typed.js';
 import { findLadderSignals } from './strategy/settings.js';
 import type { Asker, From, Intent, Per, Strategy } from './types.js';
 
@@ -16,6 +16,7 @@ const RESERVED = ['subject', 'action', 'ipAgent'] as const;
 
 export const isFilled = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
 
+/** Checks and copies, so that what the caller changes later can't alter a call in progress. */
 export function readCall({
   intent,
   signals = {},
@@ -23,11 +24,14 @@ export function readCall({
 }: Asker & { readonly intent: Intent }): Call {
   // Plain JavaScript can pass anything, and `null` is not caught by a default.
   if (!isRecord(signals)) throw new Error('signals must be an object');
-  return { intent, signals, correlationId };
+  checkIntent(intent);
+  const { resource, subject, action, metadata } = intent;
+  const copy = metadata && { metadata: copyJson(metadata) };
+  return { intent: { resource, subject, action, ...copy }, signals: { ...signals }, correlationId };
 }
 
 /** Throws on a mistake in the calling code. Plain JavaScript can pass anything, and none of it may be silently ignored. */
-export function checkIntent(intent: Intent) {
+function checkIntent(intent: Intent) {
   if (!isRecord(intent)) throw new Error('pass the intent by name: { intent }');
   const extra = Object.keys(intent).find((k) => !INTENT_FIELDS.includes(k));
   if (extra !== undefined) throw new Error(`"${extra}" is not part of an intent`);

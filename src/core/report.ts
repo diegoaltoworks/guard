@@ -57,11 +57,12 @@ export async function runGates(
     /** The answer if the storage fails. */
     readonly whenDown: Result;
     readonly time: TimeLimit;
-    readonly body: (gate: Gate) => Promise<Verdict>;
+    readonly body: (gate: Gate, commit: (verdict: Verdict) => void) => Promise<Verdict>;
   },
 ): Promise<Result> {
   const labels = buildLabels(about);
   let isChallenging = false;
+  let committed: Verdict | undefined;
   const gate: Gate = async ({ step, signal, check }) => {
     if (step === 'challenge') isChallenging = true;
     const elapsed = startStopwatch();
@@ -77,8 +78,13 @@ export async function runGates(
     }
   };
 
+  const commit = (verdict: Verdict) => {
+    committed = verdict;
+  };
+
   const elapsed = startStopwatch();
-  const verdict = await time.within(body(gate)).catch((error: unknown): Verdict => {
+  const verdict = await time.within(body(gate, commit)).catch((error: unknown): Verdict => {
+    if (committed) return { ...committed, error };
     const isLate = error instanceof OutOfTime;
     return {
       outcome: 'error',

@@ -6,7 +6,6 @@ import { isRecord } from '../shared/typed.js';
 import { isFilled } from './call.js';
 import { challenged, denied } from './finding.js';
 import type { Finding, Verdict } from './finding.js';
-import type { IssueQuota } from './issue-quota.js';
 import { describeChallenge } from './issuing.js';
 import { readId } from './keys.js';
 import type { Keys, Turn } from './keys.js';
@@ -44,14 +43,12 @@ export function createAnswering({
   storage,
   keys,
   ports,
-  quota,
   receipts,
   background,
 }: {
   readonly storage: StoragePort;
   readonly keys: Keys;
   readonly ports: NamedPorts;
-  readonly quota: IssueQuota;
   readonly receipts: Receipts;
   readonly background: GuardOptions['background'];
 }) {
@@ -64,20 +61,24 @@ export function createAnswering({
   }
 
   async function exchangeForGrant(run: Run, id: string): Promise<AnswerFinding> {
-    const { call } = run;
     const { validForMs: grantMs } = buildChallengeSettings(run.strategy);
     const grant = { id: `${id}.${randomUUID()}` };
     const grantKey = keys.grant(grant.id);
-    const [passed] = await Promise.all([
+    const passed =
       grantKey !== undefined &&
-        storage.passChallenge({ key: keys.challenge(id), grantKey, grantMs }),
-      quota.remember(call),
-    ]);
+      (await storage.passChallenge({ key: keys.challenge(id), grantKey, grantMs }));
     if (!passed)
       return { answer: 'unchecked', outcome: 'failed', detail: 'answer_missing', result: denied };
-    forget(run, id);
     const result = { allowed: true, grant } as const;
-    return { answer: 'right', outcome: 'allowed', detail: 'answer_correct', result };
+    const right = {
+      answer: 'right',
+      outcome: 'allowed',
+      detail: 'answer_correct',
+      result,
+    } as const;
+    run.commit(right);
+    forget(run, id);
+    return right;
   }
 
   const unchecked = { answer: 'unchecked', outcome: 'failed', result: denied } as const;
@@ -142,9 +143,11 @@ export function createAnswering({
       return intent === null ? { ...unchecked, detail: 'answer_missing' } : undefined;
     }
     const problem = await check(run, id, answer);
-    // Before anything else can fail.
-    if (!problem) await receipts.rememberRight(call, id, answer, ttlMs);
-    if (!problem || problem.answer === 'elsewhere') await guess.giveBack();
+    if (!problem) {
+      // These only help an answer that has to wait. A port may never call this one right again, so go on.
+      await receipts.rememberRight(call, id, answer, ttlMs).catch(() => undefined);
+      await guess.giveBack().catch(() => undefined);
+    } else if (problem.answer === 'elsewhere') await guess.giveBack();
     return problem;
   }
 

@@ -6,6 +6,9 @@ export const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> =>
 
 export const isList = (v: unknown): v is readonly unknown[] => Array.isArray(v);
 
+/** For what is known to be plain JSON. */
+export const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
 export const isPromise = (v: unknown): v is Promise<unknown> =>
   isRecord(v) && typeof v['then'] === 'function';
 

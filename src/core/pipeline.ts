@@ -1,6 +1,6 @@
 /** What every guarded call goes through: check it, load its strategy, apply the mode, then do its own part. */
 import type { GuardedCall } from '../ports/events.js';
-import { checkIntent, checkSignalNames, findMissingSignals } from './call.js';
+import { checkSignalNames, findMissingSignals } from './call.js';
 import type { Call } from './call.js';
 import { allowed, denied } from './finding.js';
 import type { Verdict } from './finding.js';
@@ -16,6 +16,8 @@ export interface Run {
   readonly call: Call;
   readonly strategy: Strategy;
   readonly gate: Gate;
+  /** From here on this is the answer, whatever fails or however long the rest takes. */
+  readonly commit: (verdict: Verdict) => void;
   /** Whether the caller has been answered already, because the time was up. */
   readonly isOver: () => boolean;
 }
@@ -35,7 +37,6 @@ export function createPipeline(
   timeoutMs: number | undefined,
 ): Pipeline {
   async function handle({ kind, call, whenDown, body }: Handling, time: TimeLimit) {
-    checkIntent(call.intent);
     const { action } = call.intent;
     if (!strategies.mayHave(action)) throw new Error(`No strategy for action "${action}"`);
     checkSignalNames(call);
@@ -59,13 +60,13 @@ export function createPipeline(
       ...labels,
       whenDown: answerWhenDown(),
       time,
-      body: async (gate): Promise<Verdict> => {
+      body: async (gate, commit): Promise<Verdict> => {
         if (mode === 'off') return { outcome: 'allowed', detail: 'mode_off', result: allowed };
         if (mode === 'closed' && !isReport)
           return { outcome: 'blocked', detail: 'mode_closed', result: denied };
         if (!strategy) return { ...failure, result: denied };
 
-        const run: Run = { call, strategy, gate, isOver: time.isOver };
+        const run: Run = { call, strategy, gate, commit, isOver: time.isOver };
         const missing = await reportMissing(run);
         // A failure is still counted against whatever is there.
         const verdict = missing && !isReport ? missing : await body(run);

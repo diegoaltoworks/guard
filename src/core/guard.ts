@@ -37,10 +37,10 @@ export function createGuard(options: GuardOptions | LiveGuardOptions): Guard {
   const grants = createGrants({ storage, keys });
   const quota = createIssueQuota({ storage, keys });
   const issuing = createIssuing({ storage, keys, ports, quota, background });
-  const answering = createAnswering({ storage, keys, ports, quota, receipts, background });
+  const answering = createAnswering({ storage, keys, ports, receipts, background });
 
   const request = createRequest({ handle, judge, grants, issuing });
-  const respond = createRespond({ handle, judge, answering });
+  const respond = createRespond({ handle, judge, answering, quota });
   const redeem = createRedeem({ handle, judge, grants });
   return {
     request,
