@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`storageContract`:** a timer that fires a moment early no longer fails the test of what counts from when it was last seen
+
 ## 0.1.5
 
 There is no 0.1.4. What is kept in storage has not changed, so this is safe to run beside 0.1.3.

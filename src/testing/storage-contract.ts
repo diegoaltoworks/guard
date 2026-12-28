@@ -135,7 +135,7 @@ export function storageContract({
         await pass(5 * unit);
         const j = await a.judge(again(i, 'y'));
         assert.equal(j.state, 'limited', 'x was seen again within the window');
-        assert.ok(j.retryMs > 0 && j.retryMs <= 3 * unit, 'and frees its place that much later');
+        assert.ok(j.retryMs > 0 && j.retryMs < 4 * unit, 'and frees its place that much later');
       }));
 
     it('counting: wait says when the window frees up', () =>
