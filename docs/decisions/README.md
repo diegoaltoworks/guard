@@ -2,6 +2,7 @@
 
 Each record says why one part of guard is the way it is. They are for people who want to change it.
 
+- [Four promises, and the rest refuses](four-promises.md)
 - [Storage owns the locking](storage-owns-the-locking.md)
 - [Results are vague and events are specific](results-are-vague-and-events-are-specific.md)
 - [Escalate the source, protect the subject](escalate-the-source-protect-the-subject.md)

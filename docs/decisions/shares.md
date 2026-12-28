@@ -19,5 +19,5 @@ Some limits are shared by many callers: the codes sent for one subject, or the t
 - A caller who is refused learns about their own limit first, not the most serious one.
 - When the total for a subject is used up, an owner on a new device waits for the window to pass.
 - An answer to a [discreet](../reference/configuration.md#challenge) challenge that arrives before the sending is confirmed counts as wrong, and uses a try. It works afterwards. To treat it differently would show that it was right. Other challenges reply only after the sending.
-- A shared limit can fill up while someone is answering. `respond` then says when to try again, and keeps the challenge. Each answer uses a try, even one that waits: remembering that an answer was right would add storage calls to every challenge.
+- A shared limit can fill up while someone is answering. `respond` then says when to try again, and keeps the challenge. Each answer uses a try, even one that waits: see [Four promises](four-promises.md).
 - Any storage adapter must implement `markIssued`.

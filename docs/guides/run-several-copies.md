@@ -32,6 +32,8 @@ When the guard's `timeoutMs` runs out, it answers as if storage were down: refus
 - **When the guard can't finish an answer, it refuses.** After a full limit or a failure, the same answer can be sent again while tries are left. Otherwise the user asks for another challenge.
 - **Copies of an answer that arrive together are each checked.** One is allowed. Your provider and an [outside limiter](use-rate-limiter-flexible.md) are asked for each.
 
+[Four promises](../decisions/four-promises.md) says why the line is drawn here.
+
 The guard doesn't make your own action happen once. If a repeat would matter, give the action an idempotency key.
 
 ## Finish sending before a copy stops
