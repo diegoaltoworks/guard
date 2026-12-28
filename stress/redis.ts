@@ -128,11 +128,25 @@ export async function startRedis(...settings: readonly string[]): Promise<Server
   };
 }
 
+/** Newer versions start no cluster without TLS unless told to, and older ones refuse a setting they don't know. */
+async function findClusterSettings(): Promise<readonly string[]> {
+  const name = 'cluster-bus-port-protected-mode';
+  const server = await startRedis();
+  try {
+    const known = await server.admin.config('GET', name);
+    // These listen on this machine only, and are gone when the test ends.
+    return Array.isArray(known) && known.length > 0 ? [`--${name}`, 'no'] : [];
+  } finally {
+    await server.stop();
+  }
+}
+
 /** Three primaries, each with a replica that takes over by itself. */
 export async function startCluster() {
+  const extra = await findClusterSettings();
   const starting = await Promise.allSettled(
     Array.from({ length: 6 }, () =>
-      startRedis('--cluster-enabled', 'yes', '--cluster-node-timeout', '1000'),
+      startRedis('--cluster-enabled', 'yes', '--cluster-node-timeout', '1000', ...extra),
     ),
   );
   const servers = starting.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []));
