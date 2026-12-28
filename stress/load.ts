@@ -3,10 +3,16 @@
  * so they are printed and never judged. Errors, broken promises and leaks fail the run.
  *
  *   STRESS_SECONDS=600 bun run stress:load
+ *   STRESS_ONLY=postgres bun run stress:load
  */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { person, startFleet, times } from './fleet.js';
 import { RIGHT } from './replica.js';
 import type { Call, Outcome } from './replica.js';
+import { countRecords, databases, kinds, prepare, readStressOnly } from './databases.js';
+import type { Target } from './databases.js';
 import { startRedis } from './redis.js';
 
 const seconds = Number(process.env.STRESS_SECONDS ?? 20);
@@ -17,11 +23,29 @@ const PEOPLE = 50;
 const LANES = 4;
 const LEAK_BYTES = 50 * 1024 * 1024;
 
-const server = await startRedis();
-const fleet = await startFleet({
-  target: { kind: 'redis', ports: [server.port], cluster: false },
-  size,
-});
+const kind = readStressOnly(['redis', ...kinds]) ?? 'redis';
+async function openTarget(): Promise<{ target: Target; stop: () => Promise<unknown> }> {
+  if (kind === 'redis') {
+    const server = await startRedis();
+    return {
+      target: { kind, ports: [server.port], cluster: false },
+      stop: () => server.stop(),
+    };
+  }
+  const dir = kind === 'sqlite' ? mkdtempSync(join(tmpdir(), 'guard-stress-')) : undefined;
+  const target = { kind, url: kind === 'sqlite' ? join(dir ?? '', 'guard.db') : databases[kind] };
+  await prepare(target);
+  return {
+    target,
+    stop: async () => {
+      if (dir) rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+const { target, stop } = await openTarget();
+// Other tests may have left bans with no end in the same database.
+const { forever: already } = await countRecords(target);
+const fleet = await startFleet({ target, size });
 const problems = new Set<string>();
 const taken: Record<'request' | 'respond' | 'redeem', number[]> = {
   request: [],
@@ -30,13 +54,14 @@ const taken: Record<'request' | 'respond' | 'redeem', number[]> = {
 };
 let calls = 0;
 
-async function send(kind: keyof typeof taken, batch: readonly Call[], expected: number) {
-  const { outcomes, allowed, errors } = await fleet.send(batch);
+async function send(call: keyof typeof taken, batch: readonly Call[], expected: number) {
+  const { outcomes, allowed, errors, said } = await fleet.send(batch);
   calls += outcomes.length;
   // Kept short, or a long run would measure its own notes.
-  if (taken[kind].length < 200_000) taken[kind].push(...outcomes.map((o: Outcome) => o.ms));
-  if (errors) problems.add(`${kind}: storage errors`);
-  if (allowed !== expected) problems.add(`${kind}: ${allowed} allowed, not ${expected}`);
+  if (taken[call].length < 200_000) taken[call].push(...outcomes.map((o: Outcome) => o.ms));
+  if (errors)
+    problems.add(`${call}: storage errors, ${JSON.stringify(Object.assign({}, ...said))}`);
+  if (allowed !== expected) problems.add(`${call}: ${allowed} allowed, not ${expected}`);
   return outcomes;
 }
 const heap = async () => (await fleet.send(times(size, () => ({ do: 'memory' })))).heapBytes;
@@ -79,31 +104,26 @@ try {
   const grown = (await heap()) - before;
   if (grown > LEAK_BYTES) problems.add(`a replica grew by ${Math.round(grown / 1024 / 1024)} MB`);
 
-  let forever = 0;
-  for await (const keys of server.admin.scanStream({ count: 1_000 }) as AsyncIterable<string[]>) {
-    const pipeline = server.admin.pipeline();
-    keys.forEach((key) => pipeline.pttl(key));
-    for (const [, ttl] of (await pipeline.exec()) ?? []) if (ttl === -1) forever++;
-  }
-  if (forever) problems.add(`${forever} keys in Redis never expire`);
+  const { all, forever } = await countRecords(target);
+  if (forever > already) problems.add(`${forever - already} records never expire`);
 
   const at = (sorted: readonly number[], share: number) =>
     (sorted[Math.floor(sorted.length * share)] ?? 0).toFixed(1);
   console.log(
-    `${size} replicas, ${seconds} s, ${Math.round(calls / seconds)} calls a second on this machine`,
+    `${kind}: ${size} replicas, ${seconds} s, ${Math.round(calls / seconds)} calls a second on this machine`,
   );
-  for (const [kind, all] of Object.entries(taken)) {
-    const sorted = all.sort((a, b) => a - b);
+  for (const [call, spent] of Object.entries(taken)) {
+    const sorted = spent.sort((a, b) => a - b);
     console.log(
-      `${kind.padEnd(8)} p50 ${at(sorted, 0.5)} ms   p95 ${at(sorted, 0.95)} ms   p99 ${at(sorted, 0.99)} ms`,
+      `${call.padEnd(8)} p50 ${at(sorted, 0.5)} ms   p95 ${at(sorted, 0.95)} ms   p99 ${at(sorted, 0.99)} ms`,
     );
   }
   console.log(
-    `heap growth ${(grown / 1024 / 1024).toFixed(1)} MB, keys left in Redis ${await server.admin.dbsize()}, all expiring: ${forever === 0}`,
+    `heap growth ${(grown / 1024 / 1024).toFixed(1)} MB, records left ${all}, all expiring: ${forever <= already}`,
   );
 } finally {
   fleet.stop();
-  await server.stop();
+  await stop();
 }
 if (problems.size) {
   console.error([...problems].join('\n'));

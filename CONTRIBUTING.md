@@ -39,7 +39,7 @@ These need Redis 7 or later installed, or `REDIS_SERVER` set to the path of `red
 - **`stress/correctness.test.ts`**: several replicas of an app share one Redis, then a Redis Cluster. Limits, tries, codes and grants must come out exact.
 - **`stress/failure.test.ts`**: Redis hangs, crashes, fills up and fails over. A sensitive action must refuse.
 - **`stress/rules.test.ts`**: Redis judges in Lua, and every other store in TypeScript. The same random calls must get the same answers from both. A failure prints the seed that repeats it.
-- **`stress/load.ts`**: steady load. It fails on errors, broken promises, growing memory, or keys that never expire. It prints speeds, but never judges them, because they depend on the machine. Set `STRESS_SECONDS` and `STRESS_REPLICAS` to change it.
+- **`stress/load.ts`**: steady load. It fails on errors, broken promises, growing memory, or records that never expire. It prints speeds, but never judges them, because they depend on the machine. Set `STRESS_SECONDS` and `STRESS_REPLICAS` to change it.
 
 The other databases need Docker:
 
@@ -49,9 +49,9 @@ bun run stress:databases
 docker compose -f stress/compose.yml down
 ```
 
-- **`stress/databases.test.ts`**: the storage contract, the same tests with several replicas, and a connection that is cut or hangs. Set `STRESS_ONLY` to one of `sqlite`, `postgres`, `mysql`, `mongodb` or `dynamodb`.
+- **`stress/databases.test.ts`**: the storage contract, the same tests with several replicas, and a connection that is cut or hangs. Set `STRESS_ONLY` to one of `sqlite`, `postgres`, `mysql`, `mongodb` or `dynamodb`. `stress:load` takes it too.
 
-CI runs all of them on every change, with several versions of Redis, and a longer load every night.
+CI runs all of them on every change, with several versions of Redis, and a longer load on Redis every night.
 
 ## Rules
 

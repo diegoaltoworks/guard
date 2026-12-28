@@ -1,5 +1,6 @@
 /** Every store the package has an adapter for, opened by a target that can be sent to another process. */
 import { DynamoDB } from '@aws-sdk/client-dynamodb';
+import type { AttributeValue } from '@aws-sdk/client-dynamodb';
 import { Cluster, Redis } from 'ioredis';
 import { MongoClient } from 'mongodb';
 import mysql from 'mysql2/promise';
@@ -26,6 +27,17 @@ interface Opened {
 }
 
 const TABLE = 'guard_state';
+const COUNT = `SELECT COUNT(*) AS total, COUNT(*) - COUNT(expires_at) AS endless FROM ${TABLE}`;
+const toCounts = (row: unknown) => {
+  const { total, endless } = row as { total: unknown; endless: unknown };
+  return { all: Number(total), forever: Number(endless) };
+};
+const openDynamo = (url: string) =>
+  new DynamoDB({
+    endpoint: url,
+    region: 'local',
+    credentials: { accessKeyId: 'local', secretAccessKey: 'local' },
+  });
 const ignore = () => undefined;
 
 /** `timeoutMs` is how long to wait for the store. The guard has no timeout of its own. */
@@ -150,11 +162,7 @@ export async function prepare({ kind, url }: Exclude<Target, { kind: 'redis' }>)
       return client.close();
     }
     case 'dynamodb': {
-      const client = new DynamoDB({
-        endpoint: url,
-        region: 'local',
-        credentials: { accessKeyId: 'local', secretAccessKey: 'local' },
-      });
+      const client = openDynamo(url);
       await client
         .createTable({
           TableName: TABLE,
@@ -180,6 +188,75 @@ export async function prepare({ kind, url }: Exclude<Target, { kind: 'redis' }>)
   }
 }
 
+/** How many records there are, and how many of them would never expire. */
+export async function countRecords(
+  target: Target,
+): Promise<{ readonly all: number; readonly forever: number }> {
+  switch (target.kind) {
+    case 'redis': {
+      const client = new Redis({ host: '127.0.0.1', port: target.ports[0] ?? 0 });
+      const found = { all: 0, forever: 0 };
+      for await (const keys of client.scanStream({ count: 1_000 }) as AsyncIterable<string[]>) {
+        const pipeline = client.pipeline();
+        keys.forEach((key) => pipeline.pttl(key));
+        for (const [, ttl] of (await pipeline.exec()) ?? []) {
+          found.all++;
+          if (ttl === -1) found.forever++;
+        }
+      }
+      client.disconnect();
+      return found;
+    }
+    case 'postgres': {
+      const client = new pg.Client({ connectionString: target.url });
+      await client.connect();
+      const { rows } = await client.query(COUNT);
+      await client.end();
+      return toCounts(rows[0]);
+    }
+    case 'mysql': {
+      const connection = await mysql.createConnection({ uri: target.url });
+      const [rows] = await connection.query(COUNT);
+      await connection.end();
+      return toCounts((rows as unknown[])[0]);
+    }
+    case 'mongodb': {
+      const client = new MongoClient(target.url);
+      const collection = client.db().collection(TABLE);
+      const all = await collection.countDocuments({});
+      const forever = await collection.countDocuments({ expiresAt: null });
+      await client.close();
+      return { all, forever };
+    }
+    case 'dynamodb': {
+      const client = openDynamo(target.url);
+      const found = { all: 0, forever: 0 };
+      let from: Record<string, AttributeValue> | undefined;
+      do {
+        const page = await client.scan({
+          TableName: TABLE,
+          ProjectionExpression: 'id, expiresAt',
+          ExclusiveStartKey: from,
+        });
+        for (const item of page.Items ?? []) {
+          found.all++;
+          if (!item['expiresAt']) found.forever++;
+        }
+        from = page.LastEvaluatedKey;
+      } while (from);
+      client.destroy();
+      return found;
+    }
+    case 'sqlite': {
+      const { DatabaseSync } = await import('node:sqlite');
+      const db = new DatabaseSync(target.url);
+      const row = db.prepare(COUNT).get();
+      db.close();
+      return toCounts(row);
+    }
+  }
+}
+
 /** Where `compose.yml` puts them. Set a variable to use another one. */
 export const databases = {
   postgres: process.env.POSTGRES_URL ?? 'postgres://postgres:guard@127.0.0.1:55432/guard',
@@ -188,3 +265,15 @@ export const databases = {
   mongodb: process.env.MONGODB_URL ?? 'mongodb://127.0.0.1:57017/guard?directConnection=true',
   dynamodb: process.env.DYNAMODB_URL ?? 'http://127.0.0.1:58000',
 } as const;
+
+export const kinds = ['sqlite', 'postgres', 'mysql', 'mongodb', 'dynamodb'] as const;
+export type Kind = (typeof kinds)[number];
+
+/** The one that STRESS_ONLY names. A wrong name must not look like a pass. */
+export function readStressOnly<K extends string>(names: readonly K[]): K | undefined {
+  const only = process.env.STRESS_ONLY;
+  if (!only) return undefined;
+  const found = names.find((name) => name === only);
+  if (!found) throw new Error(`STRESS_ONLY is one of ${names.join(', ')}`);
+  return found;
+}

@@ -98,3 +98,6 @@ jobs:
       - run: bun run stress:databases
         env:
           STRESS_ONLY: ${{ matrix.store }}
+      - run: bun run stress:load
+        env:
+          STRESS_ONLY: ${{ matrix.store }}
