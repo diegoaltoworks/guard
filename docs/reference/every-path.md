@@ -190,7 +190,7 @@ A challenged source counts towards shared limits only once it passes.
 ![A shared limit is full by the time they answer](../../assets/paths/20-shared-full.svg)
 
 1. `request`: **denied, challenge**. One strike, and a challenge is issued. Shared limits are left alone.
-2. `respond`: **denied, wait**. The same answer works once there is room.
+2. `respond`: **denied, wait**. The answer can be sent again while tries are left.
 
 ### Escalate to a block
 

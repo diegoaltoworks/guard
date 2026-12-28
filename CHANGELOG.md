@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+What is kept in storage has not changed, so this is safe to run beside 0.2.0 and 0.1.6. Each copy answers by the rules of its own version until it is updated.
+
+- **Redis:** an answer refused because no tries are left is not counted as a try, as in the other stores. It shows only if live rules raise `maxTries` while a challenge is open
+- **`storageContract`:** it checks this, so a storage adapter that you wrote may need the same change
+- **Docs:** [four promises](https://github.com/diegoaltoworks/guard/blob/main/docs/decisions/four-promises.md) says more exactly what each one covers. Pages that still described remembered answers are corrected
+
 ## 0.2.0
 
 What is kept in storage has not changed, so this is safe to run beside 0.1.6. [Four promises](https://github.com/diegoaltoworks/guard/blob/main/docs/decisions/four-promises.md) says what the guard guarantees, and which cases refuse instead.

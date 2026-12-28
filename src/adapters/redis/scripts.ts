@@ -123,8 +123,9 @@ return 1`;
 export const TRY = `local intent = redis.call('HGET', KEYS[1], 'intent')
 if not intent then return {'missing', 0} end
 if intent ~= ARGV[1] then return {'changed', 0} end
-local tries, max = redis.call('HINCRBY', KEYS[1], 'tries', 1), tonumber(ARGV[2])
+local tries, max = tonumber(redis.call('HGET', KEYS[1], 'tries')) + 1, tonumber(ARGV[2])
 if tries > max then return {'exhausted', 0} end
+redis.call('HSET', KEYS[1], 'tries', tries)
 return {'ok', tries == max and 1 or 0, redis.call('HEXISTS', KEYS[1], 'issued')}`;
 
 // KEYS: challenge, grant. ARGV: grant ms

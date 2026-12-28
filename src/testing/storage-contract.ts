@@ -360,6 +360,11 @@ export function storageContract({
       assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 1 }), {
         state: 'exhausted',
       });
+      assert.deepEqual(
+        await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 2 }),
+        { state: 'ok', last: true, issued: false },
+        'an exhausted try is not counted',
+      );
       await a.remove({ keys: [`${k}c`] });
       assert.deepEqual(await a.tryChallenge({ key: `${k}c`, intentHash: 'A', maxTries: 1 }), {
         state: 'missing',

@@ -17,7 +17,7 @@ if (!answered.allowed) return answered;
 | ----------------- | -------------------------------------------------------------------------- |
 | Who makes it      | The guard. A new random id for every challenge                             |
 | When there is one | Only when a code was asked for. An action that needs no code never has one |
-| What it proves    | That this is the caller who asked. Not who they are                        |
+| What it says      | Which challenge this answers, and for which intent. Not who the caller is  |
 | How long it lasts | As long as the code, or until it is answered                               |
 | Is it secret?     | Treat it as private. It is no use without the answer                       |
 

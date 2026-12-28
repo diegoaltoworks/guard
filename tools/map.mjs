@@ -390,7 +390,7 @@ export const groups = [
             'One strike, and a challenge is issued. Shared limits are left alone.',
             { via: ['limit.stepChallenge'] },
           ],
-          ['respond', 'right.full', 'The same answer works once there is room.'],
+          ['respond', 'right.full', 'The answer can be sent again while tries are left.'],
         ],
       ],
       [

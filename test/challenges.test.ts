@@ -94,7 +94,7 @@ describe('remoteIssuer', () => {
       const body = JSON.parse(text) as Record<string, unknown>;
       calls.push({ path: req.url!, auth: req.headers.authorization, body });
       if (mode === 'slow')
-        return void setTimeout(() => res.end('{"sent":true,"verified":true}'), 400);
+        return void setTimeout(() => res.end('{"sent":true,"verified":true}'), 1_500).unref();
       if (mode === 'error') return void res.writeHead(500).end('{"sent":true,"verified":true}');
       if (mode === 'redirect') return void res.writeHead(307, { location: '/elsewhere' }).end();
       res.end(
@@ -115,10 +115,8 @@ describe('remoteIssuer', () => {
     server.closeAllConnections();
     server.close();
   });
-  const setup = () =>
-    guardWith(
-      remoteIssuer({ url, timeoutMs: 150, headers: () => ({ authorization: 'Bearer t' }) }),
-    );
+  const setup = (timeoutMs = 5_000) =>
+    guardWith(remoteIssuer({ url, timeoutMs, headers: () => ({ authorization: 'Bearer t' }) }));
 
   it('issues and verifies over HTTP', async () => {
     mode = 'ok';
@@ -137,7 +135,7 @@ describe('remoteIssuer', () => {
   it('never grants on an error, odd answer, timeout or redirect', async () => {
     for (const bad of ['error', 'odd', 'slow', 'redirect'] as const) {
       mode = 'ok';
-      const { request, respond, last } = setup();
+      const { request, respond, last } = setup(bad === 'slow' ? 500 : undefined);
       await request();
       mode = bad;
       assert.equal(next(await respond('42')), 'challenge', bad);
@@ -147,7 +145,7 @@ describe('remoteIssuer', () => {
     }
     for (const bad of ['error', 'odd', 'slow', 'redirect'] as const) {
       mode = bad;
-      assert.equal(next(await setup().request()), 'stop', bad);
+      assert.equal(next(await setup(bad === 'slow' ? 500 : undefined).request()), 'stop', bad);
     }
   });
 

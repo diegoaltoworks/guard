@@ -50,7 +50,7 @@ A refusal looks the same as from any other call. When it was allowed, you get `{
 
 ## Beside the intent
 
-None of this is part of what is approved, so none of it is hashed.
+None of this is part of what is approved, so it may change between calls. Signals are hashed only to name what is kept in storage.
 
 | Field              | Required                     | What it is                                                                                                                                            |
 | ------------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |

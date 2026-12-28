@@ -111,7 +111,7 @@ export interface StoragePort {
   markIssued(challenge: { readonly key: string }): Promise<void>;
   /** The hash of the intent a live challenge was issued for, or null. */
   challengeIntent(challenge: { readonly key: string }): Promise<string | null>;
-  /** Uses up one try before the answer is checked, so parallel answers can't exceed the limit. */
+  /** Uses up one try before the answer is checked, so parallel answers can't exceed the limit. An exhausted one is not counted. */
   tryChallenge(attempt: {
     readonly key: string;
     readonly intentHash: string;
