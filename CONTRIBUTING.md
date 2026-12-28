@@ -51,7 +51,7 @@ docker compose -f stress/compose.yml down
 
 - **`stress/databases.test.ts`**: the storage contract, the same tests with several replicas, and a connection that is cut or hangs. Set `STRESS_ONLY` to one of `sqlite`, `postgres`, `mysql`, `mongodb` or `dynamodb`.
 
-CI runs all of them on every change, and a longer load every night.
+CI runs all of them on every change, with several versions of Redis, and a longer load every night.
 
 ## Rules
 

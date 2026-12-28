@@ -14,10 +14,11 @@ import { sqliteStorage } from '../src/adapters/sqlite.js';
 import { byVersion, storageFrom } from '../src/adapters/storage.js';
 import type { VersionedRow } from '../src/adapters/storage.js';
 import { storageContract } from '../src/testing/storage-contract.js';
+import { redisUrl } from './redis-url.js';
 
 storageContract({ name: 'memory', open: () => memoryStorage() });
 
-const url = process.env.REDIS_URL;
+const url = redisUrl;
 if (url) {
   const open: Redis[] = [];
   storageContract({

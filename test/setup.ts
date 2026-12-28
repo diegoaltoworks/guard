@@ -14,6 +14,7 @@ import type {
   StoragePort,
   Strategy,
 } from '../src/index.js';
+import { redisUrl } from './redis-url.js';
 import { visitors } from './visitors.js';
 
 export const secret = 'test-secret-test-secret-test-secret';
@@ -41,7 +42,7 @@ export interface Store {
 /** Runs the tests on memory, and on Redis too if REDIS_URL is set. */
 export function onEachStore(tests: (store: Store) => void) {
   describe('memory', () => tests(memoryWithClock()));
-  const url = process.env.REDIS_URL;
+  const url = redisUrl;
   if (!url) return;
   describe('redis', () => {
     const client = new Redis(url);

@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [20, 22, 24]
+        node: [20, 22, 24, 26]
     services:
       redis:
         image: redis:7
@@ -55,18 +55,28 @@ jobs:
       - run: bun run test:node
         env:
           REDIS_URL: redis://127.0.0.1:6379
-  stress:
+  redis:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        redis: ['7.2', '7.4', '8']
+    # The tests start, pause and kill servers of their own, so they run where that version is installed.
+    container: redis:${{ matrix.redis }}
     steps:
+      # The image has no unzip, which setup-bun needs.
+      - run: apt-get update && apt-get install -y unzip
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: bun install --frozen-lockfile
-      # The tests start, pause and kill servers of their own, so a service container won't do.
-      - run: sudo apt-get update && sudo apt-get install -y redis-server
+      - run: redis-server --version
+      - run: redis-server --daemonize yes --save '' && bun run test
+        env:
+          REDIS_URL: redis://127.0.0.1:6379
       - run: bun run stress
       - run: bun run stress:load
   databases:

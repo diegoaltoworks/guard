@@ -9,6 +9,7 @@ import { next } from './visitors.js';
 import type { FlexibleLimiter } from '../src/adapters/rate-limiter-flexible.js';
 import { createGuard } from '../src/index.js';
 import type { GuardEvent } from '../src/index.js';
+import { redisUrl } from './redis-url.js';
 
 const make = (limiter: FlexibleLimiter) => {
   const events: GuardEvent[] = [];
@@ -33,8 +34,8 @@ const make = (limiter: FlexibleLimiter) => {
 const backends: [string, () => FlexibleLimiter][] = [
   ['memory', () => new RateLimiterMemory({ points: 5, duration: 60 })],
 ];
-if (process.env.REDIS_URL) {
-  const storeClient = new Redis(process.env.REDIS_URL);
+if (redisUrl) {
+  const storeClient = new Redis(redisUrl);
   after(() => storeClient.disconnect());
   backends.push([
     'redis',
